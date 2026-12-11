@@ -1,0 +1,219 @@
+package com.company.attendance.desktop.views;
+
+import com.company.attendance.desktop.api.ApiClient;
+import com.company.attendance.desktop.model.AttendanceRecordDto;
+import com.company.attendance.desktop.util.AlertHelper;
+import com.fasterxml.jackson.core.type.TypeReference;
+import javafx.application.Platform;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Parent;
+import javafx.scene.control.*;
+import javafx.scene.layout.*;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+
+public class AttendanceView {
+
+    private final VBox root;
+    private final TableView<AttendanceRecordDto> recordsTable = new TableView<>();
+    private final DatePicker startDatePicker = new DatePicker(LocalDate.now().minusDays(7));
+    private final DatePicker endDatePicker = new DatePicker(LocalDate.now());
+    private final ComboBox<String> statusFilter = new ComboBox<>();
+    private final TextField searchField = new TextField();
+
+    public AttendanceView() {
+        root = new VBox(20);
+        root.setPadding(new Insets(24));
+        root.setStyle("-fx-background-color: #0B0F19;");
+
+        // Header
+        HBox topBar = new HBox(16);
+        topBar.setAlignment(Pos.CENTER_LEFT);
+
+        VBox titleBox = new VBox(4);
+        Label title = new Label("Attendance Records & Auditing");
+        title.getStyleClass().add("page-title");
+        Label subtitle = new Label("Comprehensive clock-in history, discrepancy analysis, and manual corrections");
+        subtitle.getStyleClass().add("page-subtitle");
+        titleBox.getChildren().addAll(title, subtitle);
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        Button correctBtn = new Button("✎ Manual Correction");
+        correctBtn.getStyleClass().add("btn-primary");
+        correctBtn.setOnAction(e -> {
+            AttendanceRecordDto selected = recordsTable.getSelectionModel().getSelectedItem();
+            if (selected == null) {
+                AlertHelper.showError("Selection Required", "Please select an attendance record to correct.");
+                return;
+            }
+            showCorrectionDialog(selected);
+        });
+
+        topBar.getChildren().addAll(titleBox, spacer, correctBtn);
+
+        // Filter Bar
+        HBox filterBar = new HBox(12);
+        filterBar.setAlignment(Pos.CENTER_LEFT);
+        filterBar.getStyleClass().add("card");
+        filterBar.setStyle("-fx-padding: 12px 16px;");
+
+        searchField.setPromptText("Search employee...");
+        searchField.setPrefWidth(200);
+
+        statusFilter.getItems().addAll("ALL", "PRESENT", "LATE", "ABSENT", "EARLY_DEPARTURE", "APPROVED_LEAVE");
+        statusFilter.getSelectionModel().selectFirst();
+
+        Button searchBtn = new Button("Apply Filters");
+        searchBtn.getStyleClass().add("btn-secondary");
+        searchBtn.setOnAction(e -> loadRecords());
+
+        filterBar.getChildren().addAll(
+                new Label("From:"), startDatePicker,
+                new Label("To:"), endDatePicker,
+                new Label("Status:"), statusFilter,
+                searchField,
+                searchBtn
+        );
+
+        setupTable();
+        VBox.setVgrow(recordsTable, Priority.ALWAYS);
+
+        root.getChildren().addAll(topBar, filterBar, recordsTable);
+
+        loadRecords();
+    }
+
+    private void setupTable() {
+        TableColumn<AttendanceRecordDto, String> dateCol = new TableColumn<>("DATE");
+        dateCol.setCellValueFactory(d -> new SimpleStringProperty(
+                d.getValue().getAttendanceDate() != null ? d.getValue().getAttendanceDate().toString() : ""));
+        dateCol.setPrefWidth(100);
+
+        TableColumn<AttendanceRecordDto, String> codeCol = new TableColumn<>("CODE");
+        codeCol.setCellValueFactory(d -> new SimpleStringProperty(
+                d.getValue().getEmployee() != null ? d.getValue().getEmployee().getEmployeeCode() : ""));
+        codeCol.setPrefWidth(90);
+
+        TableColumn<AttendanceRecordDto, String> nameCol = new TableColumn<>("EMPLOYEE NAME");
+        nameCol.setCellValueFactory(d -> new SimpleStringProperty(
+                d.getValue().getEmployee() != null ? d.getValue().getEmployee().getFullName() : ""));
+        nameCol.setPrefWidth(180);
+
+        TableColumn<AttendanceRecordDto, String> inCol = new TableColumn<>("CHECK-IN");
+        inCol.setCellValueFactory(d -> new SimpleStringProperty(
+                d.getValue().getCheckInTime() != null ? d.getValue().getCheckInTime().toString() : "-"));
+        inCol.setPrefWidth(170);
+
+        TableColumn<AttendanceRecordDto, String> outCol = new TableColumn<>("CHECK-OUT");
+        outCol.setCellValueFactory(d -> new SimpleStringProperty(
+                d.getValue().getCheckOutTime() != null ? d.getValue().getCheckOutTime().toString() : "-"));
+        outCol.setPrefWidth(170);
+
+        TableColumn<AttendanceRecordDto, String> lateCol = new TableColumn<>("LATE (MIN)");
+        lateCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getLateMinutes() > 0 ? String.valueOf(d.getValue().getLateMinutes()) : "-"));
+        lateCol.setPrefWidth(90);
+
+        TableColumn<AttendanceRecordDto, String> earlyCol = new TableColumn<>("EARLY DEP (MIN)");
+        earlyCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getEarlyDepartureMinutes() > 0 ? String.valueOf(d.getValue().getEarlyDepartureMinutes()) : "-"));
+        earlyCol.setPrefWidth(110);
+
+        TableColumn<AttendanceRecordDto, String> statusCol = new TableColumn<>("STATUS");
+        statusCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getStatus()));
+        statusCol.setPrefWidth(120);
+
+        TableColumn<AttendanceRecordDto, String> correctedCol = new TableColumn<>("CORRECTED");
+        correctedCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().isManuallyCorrected() ? "YES" : "NO"));
+        correctedCol.setPrefWidth(90);
+
+        recordsTable.getColumns().addAll(List.of(dateCol, codeCol, nameCol, inCol, outCol, lateCol, earlyCol, statusCol, correctedCol));
+    }
+
+    public void loadRecords() {
+        String url = String.format("/attendance?startDate=%s&endDate=%s&size=200",
+                startDatePicker.getValue(), endDatePicker.getValue());
+
+        String status = statusFilter.getValue();
+        if (status != null && !"ALL".equals(status)) {
+            url += "&status=" + status;
+        }
+
+        ApiClient.getInstance().getAsync(url, new TypeReference<Map<String, Object>>() {})
+                .thenAccept(res -> {
+                    if (res != null && res.containsKey("data")) {
+                        @SuppressWarnings("unchecked")
+                        Map<String, Object> data = (Map<String, Object>) res.get("data");
+                        @SuppressWarnings("unchecked")
+                        List<Map<String, Object>> content = (List<Map<String, Object>>) data.get("content");
+                        if (content != null) {
+                            List<AttendanceRecordDto> list = ApiClient.getInstance().getObjectMapper().convertValue(
+                                    content, new TypeReference<List<AttendanceRecordDto>>() {});
+                            Platform.runLater(() -> recordsTable.getItems().setAll(list));
+                        }
+                    }
+                }).exceptionally(ex -> null);
+    }
+
+    private void showCorrectionDialog(AttendanceRecordDto record) {
+        Dialog<Map<String, Object>> dialog = new Dialog<>();
+        dialog.setTitle("Manual Attendance Correction");
+        dialog.setHeaderText("Correct record for " + (record.getEmployee() != null ? record.getEmployee().getFullName() : "") + " on " + record.getAttendanceDate());
+
+        ButtonType saveBtnType = new ButtonType("Apply Correction", ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(saveBtnType, ButtonType.CANCEL);
+
+        GridPane grid = new GridPane();
+        grid.setHgap(12);
+        grid.setVgap(12);
+        grid.setPadding(new Insets(20));
+
+        ComboBox<String> newStatus = new ComboBox<>();
+        newStatus.getItems().addAll("PRESENT", "LATE", "ABSENT", "EARLY_DEPARTURE", "APPROVED_LEAVE");
+        newStatus.setValue(record.getStatus());
+
+        TextArea reasonArea = new TextArea();
+        reasonArea.setPromptText("Enter mandatory reason for this correction (audited)...");
+        reasonArea.setPrefRowCount(3);
+
+        grid.add(new Label("Status:"), 0, 0); grid.add(newStatus, 1, 0);
+        grid.add(new Label("Reason:"), 0, 1); grid.add(reasonArea, 1, 1);
+
+        dialog.getDialogPane().setContent(grid);
+
+        dialog.setResultConverter(btn -> {
+            if (btn == saveBtnType) {
+                if (reasonArea.getText().trim().isEmpty()) {
+                    AlertHelper.showError("Validation Error", "Correction reason is mandatory.");
+                    return null;
+                }
+                return Map.of(
+                        "status", newStatus.getValue(),
+                        "reason", reasonArea.getText().trim()
+                );
+            }
+            return null;
+        });
+
+        dialog.showAndWait().ifPresent(payload -> {
+            ApiClient.getInstance().putAsync("/attendance/" + record.getId() + "/correct", payload, new TypeReference<Map<String, Object>>() {})
+                    .thenAccept(res -> {
+                        Platform.runLater(() -> {
+                            AlertHelper.showInfo("Success", "Attendance record corrected.");
+                            loadRecords();
+                        });
+                    }).exceptionally(ex -> {
+                        Platform.runLater(() -> AlertHelper.showError("Correction Failed", ex.getMessage()));
+                        return null;
+                    });
+        });
+    }
+
+    public Parent getView() {
+        return root;
+    }
+}

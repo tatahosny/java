@@ -1,0 +1,399 @@
+package com.company.attendance.desktop.views;
+
+import com.company.attendance.desktop.api.ApiClient;
+import com.company.attendance.desktop.model.AttendanceRecordDto;
+import com.company.attendance.desktop.model.SessionDto;
+import com.company.attendance.desktop.util.AlertHelper;
+import com.company.attendance.desktop.util.QrGenerator;
+import com.fasterxml.jackson.core.type.TypeReference;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
+import javafx.application.Platform;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Parent;
+import javafx.scene.control.*;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
+import javafx.scene.layout.*;
+import javafx.util.Duration;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+public class LiveSessionView {
+
+    private final VBox root;
+    private final ComboBox<SessionDto> sessionPicker = new ComboBox<>();
+    private final ImageView qrImageView = new ImageView();
+    private final Label countdownLabel = new Label("15s");
+    private final ProgressBar rotationProgress = new ProgressBar(1.0);
+    private final Label sessionStatusBadge = new Label("NO ACTIVE SESSION");
+    private final Label attendeesCountVal = new Label("0");
+    private final TableView<AttendanceRecordDto> liveAttendeesTable = new TableView<>();
+
+    private SessionDto currentSession;
+    private Timeline rotationTimer;
+    private int secondsRemaining = 15;
+    private static final int ROTATION_INTERVAL_SECONDS = 15;
+
+    public LiveSessionView() {
+        root = new VBox(20);
+        root.setPadding(new Insets(24));
+        root.setStyle("-fx-background-color: #0B0F19;");
+
+        // Top Control Bar
+        HBox topBar = new HBox(16);
+        topBar.setAlignment(Pos.CENTER_LEFT);
+
+        VBox titleBox = new VBox(4);
+        Label title = new Label("Live Attendance QR Kiosk");
+        title.getStyleClass().add("page-title");
+        Label subtitle = new Label("Dynamic rolling QR code session for employee attendance clock-in");
+        subtitle.getStyleClass().add("page-subtitle");
+        titleBox.getChildren().addAll(title, subtitle);
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        Button newSessionBtn = new Button("+ Start New Session");
+        newSessionBtn.getStyleClass().add("btn-primary");
+        newSessionBtn.setOnAction(e -> showStartSessionDialog());
+
+        topBar.getChildren().addAll(titleBox, spacer, new Label("Active Session:"), sessionPicker, newSessionBtn);
+
+        sessionPicker.setPrefWidth(260);
+        sessionPicker.setOnAction(e -> {
+            SessionDto selected = sessionPicker.getSelectionModel().getSelectedItem();
+            if (selected != null) {
+                selectSession(selected);
+            }
+        });
+
+        // Main Content Split: Left (QR Kiosk Display) & Right (Live Scan Logs)
+        HBox mainSplit = new HBox(20);
+        VBox.setVgrow(mainSplit, Priority.ALWAYS);
+
+        // --- LEFT CARD: QR CODE DISPLAY ---
+        VBox qrCard = new VBox(16);
+        qrCard.setAlignment(Pos.CENTER);
+        qrCard.getStyleClass().add("card");
+        qrCard.setPrefWidth(460);
+        qrCard.setStyle("-fx-background-color: #111827; -fx-border-color: #1F2937; -fx-padding: 24px;");
+
+        HBox statusBox = new HBox(12);
+        statusBox.setAlignment(Pos.CENTER);
+        sessionStatusBadge.getStyleClass().add("brand-badge");
+        statusBox.getChildren().addAll(new Label("Status:"), sessionStatusBadge);
+
+        // QR Image Container with rounded glow border
+        StackPane qrBox = new StackPane();
+        qrBox.setStyle("-fx-background-color: #FFFFFF; -fx-padding: 16px; -fx-background-radius: 16px; -fx-effect: dropshadow(gaussian, rgba(99,102,241,0.25), 20, 0, 0, 4);");
+        qrBox.setMaxSize(320, 320);
+
+        qrImageView.setFitWidth(280);
+        qrImageView.setFitHeight(280);
+        qrImageView.setPreserveRatio(true);
+        qrBox.getChildren().add(qrImageView);
+
+        // Countdown Timer
+        VBox timerBox = new VBox(6);
+        timerBox.setAlignment(Pos.CENTER);
+        Label timerHeader = new Label("Token rotates in:");
+        timerHeader.setStyle("-fx-text-fill: #9CA3AF; -fx-font-size: 12px;");
+        countdownLabel.setStyle("-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #6366F1;");
+
+        rotationProgress.setPrefWidth(300);
+        rotationProgress.setStyle("-fx-accent: #6366F1;");
+
+        timerBox.getChildren().addAll(timerHeader, countdownLabel, rotationProgress);
+
+        // Session Actions (Pause, Resume, Close)
+        HBox actionsBox = new HBox(12);
+        actionsBox.setAlignment(Pos.CENTER);
+
+        Button pauseBtn = new Button("⏸ Pause");
+        pauseBtn.getStyleClass().add("btn-secondary");
+        pauseBtn.setOnAction(e -> togglePauseSession());
+
+        Button closeBtn = new Button("⏹ Close Session");
+        closeBtn.getStyleClass().add("btn-danger");
+        closeBtn.setOnAction(e -> closeSession());
+
+        actionsBox.getChildren().addAll(pauseBtn, closeBtn);
+
+        qrCard.getChildren().addAll(statusBox, qrBox, timerBox, actionsBox);
+
+        // --- RIGHT CARD: LIVE ATTENDEE SCAN LOG ---
+        VBox rightCard = new VBox(16);
+        rightCard.getStyleClass().add("card");
+        HBox.setHgrow(rightCard, Priority.ALWAYS);
+
+        HBox rightHeader = new HBox(16);
+        rightHeader.setAlignment(Pos.CENTER_LEFT);
+
+        VBox rightTitleBox = new VBox(2);
+        Label logTitle = new Label("Live Attendance Scan Stream");
+        logTitle.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #FFFFFF;");
+        Label logSub = new Label("Real-time scan verifications processed by the attendance engine");
+        logSub.setStyle("-fx-font-size: 12px; -fx-text-fill: #9CA3AF;");
+        rightTitleBox.getChildren().addAll(logTitle, logSub);
+
+        Region rightSpacer = new Region();
+        HBox.setHgrow(rightSpacer, Priority.ALWAYS);
+
+        VBox countBox = new VBox(2);
+        countBox.setAlignment(Pos.CENTER_RIGHT);
+        Label countLabel = new Label("CHECKED-IN");
+        countLabel.setStyle("-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #10B981;");
+        attendeesCountVal.setStyle("-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #10B981;");
+        countBox.getChildren().addAll(countLabel, attendeesCountVal);
+
+        rightHeader.getChildren().addAll(rightTitleBox, rightSpacer, countBox);
+
+        setupLiveTable();
+        VBox.setVgrow(liveAttendeesTable, Priority.ALWAYS);
+
+        rightCard.getChildren().addAll(rightHeader, liveAttendeesTable);
+
+        mainSplit.getChildren().addAll(qrCard, rightCard);
+        root.getChildren().addAll(topBar, mainSplit);
+
+        loadActiveSessions();
+    }
+
+    private void setupLiveTable() {
+        TableColumn<AttendanceRecordDto, String> codeCol = new TableColumn<>("EMP CODE");
+        codeCol.setCellValueFactory(data -> new SimpleStringProperty(
+                data.getValue().getEmployee() != null ? data.getValue().getEmployee().getEmployeeCode() : ""));
+        codeCol.setPrefWidth(110);
+
+        TableColumn<AttendanceRecordDto, String> nameCol = new TableColumn<>("FULL NAME");
+        nameCol.setCellValueFactory(data -> new SimpleStringProperty(
+                data.getValue().getEmployee() != null ? data.getValue().getEmployee().getFullName() : ""));
+        nameCol.setPrefWidth(180);
+
+        TableColumn<AttendanceRecordDto, String> deptCol = new TableColumn<>("DEPARTMENT");
+        deptCol.setCellValueFactory(data -> new SimpleStringProperty(
+                data.getValue().getEmployee() != null && data.getValue().getEmployee().getDepartment() != null
+                        ? data.getValue().getEmployee().getDepartment().getName() : "-"));
+        deptCol.setPrefWidth(140);
+
+        TableColumn<AttendanceRecordDto, String> timeCol = new TableColumn<>("CHECK-IN TIME");
+        timeCol.setCellValueFactory(data -> new SimpleStringProperty(
+                data.getValue().getCheckInTime() != null ? data.getValue().getCheckInTime().toString() : "-"));
+        timeCol.setPrefWidth(170);
+
+        TableColumn<AttendanceRecordDto, String> statusCol = new TableColumn<>("STATUS");
+        statusCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getStatus()));
+        statusCol.setPrefWidth(120);
+
+        liveAttendeesTable.getColumns().addAll(List.of(codeCol, nameCol, deptCol, timeCol, statusCol));
+    }
+
+    public void loadActiveSessions() {
+        ApiClient.getInstance().getAsync("/sessions?date=" + LocalDate.now(), new TypeReference<Map<String, Object>>() {})
+                .thenAccept(res -> {
+                    if (res != null && res.containsKey("data")) {
+                        @SuppressWarnings("unchecked")
+                        Map<String, Object> data = (Map<String, Object>) res.get("data");
+                        @SuppressWarnings("unchecked")
+                        List<Map<String, Object>> content = (List<Map<String, Object>>) data.get("content");
+                        if (content != null) {
+                            List<SessionDto> sessions = ApiClient.getInstance().getObjectMapper().convertValue(
+                                    content, new TypeReference<List<SessionDto>>() {});
+                            Platform.runLater(() -> {
+                                sessionPicker.getItems().setAll(sessions);
+                                if (!sessions.isEmpty()) {
+                                    sessionPicker.getSelectionModel().selectFirst();
+                                    selectSession(sessions.get(0));
+                                }
+                            });
+                        }
+                    }
+                }).exceptionally(ex -> null);
+    }
+
+    private void selectSession(SessionDto session) {
+        this.currentSession = session;
+        sessionStatusBadge.setText(session.getStatus());
+
+        if (rotationTimer != null) {
+            rotationTimer.stop();
+        }
+
+        if ("ACTIVE".equals(session.getStatus())) {
+            startRotationCycle();
+        } else {
+            qrImageView.setImage(null);
+            countdownLabel.setText("SESSION " + session.getStatus());
+        }
+        loadSessionAttendees();
+    }
+
+    private void startRotationCycle() {
+        fetchNextQrToken();
+        secondsRemaining = ROTATION_INTERVAL_SECONDS;
+
+        rotationTimer = new Timeline(new KeyFrame(Duration.seconds(1), e -> {
+            secondsRemaining--;
+            countdownLabel.setText(secondsRemaining + "s");
+            rotationProgress.setProgress((double) secondsRemaining / ROTATION_INTERVAL_SECONDS);
+
+            if (secondsRemaining <= 0) {
+                secondsRemaining = ROTATION_INTERVAL_SECONDS;
+                fetchNextQrToken();
+                loadSessionAttendees();
+            }
+        }));
+        rotationTimer.setCycleCount(Timeline.INDEFINITE);
+        rotationTimer.play();
+    }
+
+    private void fetchNextQrToken() {
+        if (currentSession == null) return;
+
+        ApiClient.getInstance().getAsync("/sessions/" + currentSession.getId() + "/qr", new TypeReference<Map<String, Object>>() {})
+                .thenAccept(res -> {
+                    if (res != null && res.containsKey("data")) {
+                        @SuppressWarnings("unchecked")
+                        Map<String, Object> data = (Map<String, Object>) res.get("data");
+                        String tokenPayload = data.get("token") != null
+                                ? String.valueOf(data.get("token"))
+                                : (data.get("tokenPayload") != null ? String.valueOf(data.get("tokenPayload")) : null);
+
+                        if (tokenPayload != null) {
+                            Image qrImg = QrGenerator.generateQrImage(tokenPayload, 280, 280);
+                            Platform.runLater(() -> qrImageView.setImage(qrImg));
+                        }
+                    }
+                }).exceptionally(ex -> {
+                    Platform.runLater(() -> AlertHelper.showError("QR Fetch Error", ex.getMessage()));
+                    return null;
+                });
+    }
+
+    private void loadSessionAttendees() {
+        if (currentSession == null) return;
+
+        ApiClient.getInstance().getAsync("/attendance?sessionId=" + currentSession.getId(), new TypeReference<Map<String, Object>>() {})
+                .thenAccept(res -> {
+                    if (res != null && res.containsKey("data")) {
+                        @SuppressWarnings("unchecked")
+                        Map<String, Object> data = (Map<String, Object>) res.get("data");
+                        @SuppressWarnings("unchecked")
+                        List<Map<String, Object>> content = (List<Map<String, Object>>) data.get("content");
+                        if (content != null) {
+                            List<AttendanceRecordDto> list = ApiClient.getInstance().getObjectMapper().convertValue(
+                                    content, new TypeReference<List<AttendanceRecordDto>>() {});
+                            Platform.runLater(() -> {
+                                liveAttendeesTable.getItems().setAll(list);
+                                attendeesCountVal.setText(String.valueOf(list.size()));
+                            });
+                        }
+                    }
+                }).exceptionally(ex -> null);
+    }
+
+    private void showStartSessionDialog() {
+        Dialog<SessionDto> dialog = new Dialog<>();
+        dialog.setTitle("Start New Attendance Session");
+        dialog.setHeaderText("Create and open an attendance scanning session for today.");
+
+        ButtonType createButtonType = new ButtonType("Launch Session", ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(createButtonType, ButtonType.CANCEL);
+
+        GridPane grid = new GridPane();
+        grid.setHgap(10);
+        grid.setVgap(10);
+        grid.setPadding(new Insets(20, 150, 10, 10));
+
+        TextField nameField = new TextField("Morning Attendance - " + LocalDate.now());
+        DatePicker datePicker = new DatePicker(LocalDate.now());
+
+        grid.add(new Label("Session Name:"), 0, 0);
+        grid.add(nameField, 1, 0);
+        grid.add(new Label("Date:"), 0, 1);
+        grid.add(datePicker, 1, 1);
+
+        dialog.getDialogPane().setContent(grid);
+
+        dialog.setResultConverter(dialogButton -> {
+            if (dialogButton == createButtonType) {
+                SessionDto s = new SessionDto();
+                s.setName(nameField.getText());
+                s.setSessionDate(datePicker.getValue());
+                return s;
+            }
+            return null;
+        });
+
+        dialog.showAndWait().ifPresent(dto -> {
+            Map<String, Object> body = Map.of(
+                    "name", dto.getName(),
+                    "sessionDate", dto.getSessionDate().toString()
+            );
+
+            ApiClient.getInstance().postAsync("/sessions", body, new TypeReference<Map<String, Object>>() {})
+                    .thenCompose(res -> {
+                        @SuppressWarnings("unchecked")
+                        Map<String, Object> created = res != null ? (Map<String, Object>) res.get("data") : null;
+                        Object idObj = created != null ? created.get("id") : null;
+                        if (idObj != null) {
+                            return ApiClient.getInstance().postAsync("/sessions/" + idObj + "/start", Map.of(), new TypeReference<Map<String, Object>>() {});
+                        }
+                        return java.util.concurrent.CompletableFuture.completedFuture(res);
+                    })
+                    .thenAccept(res -> {
+                        Platform.runLater(() -> {
+                            AlertHelper.showInfo("Session Started", "Attendance session is now ACTIVE and rotating QR codes.");
+                            loadActiveSessions();
+                        });
+                    }).exceptionally(ex -> {
+                        Platform.runLater(() -> AlertHelper.showError("Error", ex.getMessage()));
+                        return null;
+                    });
+        });
+    }
+
+    private void togglePauseSession() {
+        if (currentSession == null) return;
+        boolean canStart = "PAUSED".equals(currentSession.getStatus()) || "CREATED".equals(currentSession.getStatus());
+        String action = canStart ? "start" : "pause";
+
+        ApiClient.getInstance().postAsync("/sessions/" + currentSession.getId() + "/" + action, null, new TypeReference<Map<String, Object>>() {})
+                .thenAccept(res -> {
+                    Platform.runLater(() -> {
+                        loadActiveSessions();
+                    });
+                }).exceptionally(ex -> {
+                    Platform.runLater(() -> AlertHelper.showError("Error", ex.getMessage()));
+                    return null;
+                });
+    }
+
+    private void closeSession() {
+        if (currentSession == null) return;
+        if (!AlertHelper.showConfirm("Close Session", "Are you sure you want to CLOSE this session? No more scans will be accepted.")) {
+            return;
+        }
+
+        ApiClient.getInstance().postAsync("/sessions/" + currentSession.getId() + "/close", null, new TypeReference<Map<String, Object>>() {})
+                .thenAccept(res -> {
+                    Platform.runLater(() -> {
+                        if (rotationTimer != null) rotationTimer.stop();
+                        loadActiveSessions();
+                    });
+                }).exceptionally(ex -> {
+                    Platform.runLater(() -> AlertHelper.showError("Error", ex.getMessage()));
+                    return null;
+                });
+    }
+
+    public Parent getView() {
+        return root;
+    }
+}
