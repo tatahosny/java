@@ -2,6 +2,7 @@ package com.company.attendance.leaves;
 
 import com.company.attendance.employees.Employee;
 import com.company.attendance.employees.UserEntity;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -58,6 +59,7 @@ public class LeaveRequest {
     @Column(nullable = false, length = 20)
     private Status status = Status.PENDING;
 
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "reviewed_by")
     private UserEntity reviewedBy;

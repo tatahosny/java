@@ -8,16 +8,22 @@ import com.company.attendance.employees.Employee;
 import com.company.attendance.employees.EmployeeRepository;
 import com.company.attendance.employees.UserEntity;
 import com.company.attendance.employees.UserRepository;
+import jakarta.persistence.criteria.JoinType;
+import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -41,7 +47,24 @@ public class LeaveService {
 
     @Transactional(readOnly = true)
     public Page<LeaveRequest> getLeaveRequests(LeaveRequest.Status status, UUID employeeId, Pageable pageable) {
-        return leaveRequestRepository.searchLeaves(status, employeeId, pageable);
+        Specification<LeaveRequest> spec = (root, query, cb) -> {
+            if (query.getResultType() != Long.class && query.getResultType() != long.class) {
+                root.fetch("employee", JoinType.LEFT);
+                root.fetch("leaveType", JoinType.LEFT);
+            }
+            List<Predicate> predicates = new ArrayList<>();
+            if (status != null) {
+                predicates.add(cb.equal(root.get("status"), status));
+            }
+            if (employeeId != null) {
+                predicates.add(cb.equal(root.get("employee").get("id"), employeeId));
+            }
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+        Pageable sorted = pageable.getSort().isSorted()
+                ? pageable
+                : PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by("submittedAt").descending());
+        return leaveRequestRepository.findAll(spec, sorted);
     }
 
     @Transactional

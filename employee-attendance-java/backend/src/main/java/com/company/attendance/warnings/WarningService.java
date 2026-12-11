@@ -7,13 +7,20 @@ import com.company.attendance.employees.Employee;
 import com.company.attendance.employees.EmployeeRepository;
 import com.company.attendance.employees.UserEntity;
 import com.company.attendance.employees.UserRepository;
+import jakarta.persistence.criteria.JoinType;
+import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -29,7 +36,26 @@ public class WarningService {
 
     @Transactional(readOnly = true)
     public Page<Warning> getWarnings(UUID employeeId, Warning.Status status, Warning.WarningType type, Pageable pageable) {
-        return warningRepository.searchWarnings(employeeId, status, type, pageable);
+        Specification<Warning> spec = (root, query, cb) -> {
+            if (query.getResultType() != Long.class && query.getResultType() != long.class) {
+                root.fetch("employee", JoinType.LEFT);
+            }
+            List<Predicate> predicates = new ArrayList<>();
+            if (employeeId != null) {
+                predicates.add(cb.equal(root.get("employee").get("id"), employeeId));
+            }
+            if (status != null) {
+                predicates.add(cb.equal(root.get("status"), status));
+            }
+            if (type != null) {
+                predicates.add(cb.equal(root.get("warningType"), type));
+            }
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+        Pageable sorted = pageable.getSort().isSorted()
+                ? pageable
+                : PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by("issuedAt").descending());
+        return warningRepository.findAll(spec, sorted);
     }
 
     @Transactional

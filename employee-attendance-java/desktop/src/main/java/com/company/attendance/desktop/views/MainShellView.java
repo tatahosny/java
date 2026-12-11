@@ -2,12 +2,15 @@ package com.company.attendance.desktop.views;
 
 import com.company.attendance.desktop.DesktopApplication;
 import com.company.attendance.desktop.api.AuthManager;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.layout.*;
+import javafx.util.Duration;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -27,6 +30,8 @@ public class MainShellView {
     private ReportsView reportsView;
     private SettingsView settingsView;
     private AuditLogsView auditLogsView;
+    private String currentViewKey = "DASHBOARD";
+    private Timeline autoRefreshTimeline;
 
     public MainShellView() {
         root = new BorderPane();
@@ -86,6 +91,7 @@ public class MainShellView {
         logoutBtn.setMaxWidth(Double.MAX_VALUE);
         logoutBtn.setStyle("-fx-padding: 4px; -fx-font-size: 11px;");
         logoutBtn.setOnAction(e -> {
+            if (autoRefreshTimeline != null) autoRefreshTimeline.stop();
             AuthManager.getInstance().clear();
             DesktopApplication.showLoginView();
         });
@@ -102,6 +108,11 @@ public class MainShellView {
 
         // Start on Dashboard
         navigateTo("DASHBOARD");
+
+        // Auto-refresh active view every 5 seconds
+        autoRefreshTimeline = new Timeline(new KeyFrame(Duration.seconds(5), e -> refreshView(currentViewKey)));
+        autoRefreshTimeline.setCycleCount(Timeline.INDEFINITE);
+        autoRefreshTimeline.play();
     }
 
     private void addNavItem(VBox sidebar, String key, String label, Runnable action) {
@@ -109,8 +120,10 @@ public class MainShellView {
         btn.getStyleClass().add("nav-button");
         btn.setMaxWidth(Double.MAX_VALUE);
         btn.setOnAction(e -> {
+            currentViewKey = key;
             setActiveButton(key);
             action.run();
+            refreshView(key);
         });
         navButtons.put(key, btn);
         sidebar.getChildren().add(btn);
@@ -182,6 +195,19 @@ public class MainShellView {
     private AuditLogsView getAuditLogsView() {
         if (auditLogsView == null) auditLogsView = new AuditLogsView();
         return auditLogsView;
+    }
+
+    private void refreshView(String key) {
+        if (key == null) return;
+        switch (key) {
+            case "DASHBOARD" -> { if (dashboardView != null) dashboardView.loadData(); }
+            case "EMPLOYEES" -> { if (employeesView != null) employeesView.loadEmployees(); }
+            case "ATTENDANCE" -> { if (attendanceView != null) attendanceView.loadRecords(); }
+            case "LEAVES" -> { if (leavesView != null) leavesView.loadLeaves(); }
+            case "WARNINGS" -> { if (warningsView != null) warningsView.loadWarnings(); }
+            case "AUDIT" -> { if (auditLogsView != null) auditLogsView.loadLogs(); }
+            default -> {}
+        }
     }
 
     public Parent getView() {

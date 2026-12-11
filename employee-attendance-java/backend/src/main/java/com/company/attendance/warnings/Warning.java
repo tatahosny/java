@@ -3,6 +3,7 @@ package com.company.attendance.warnings;
 import com.company.attendance.attendance.AttendanceRecord;
 import com.company.attendance.employees.Employee;
 import com.company.attendance.employees.UserEntity;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -65,6 +66,7 @@ public class Warning {
     @Column(nullable = false, columnDefinition = "TEXT")
     private String description;
 
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "related_attendance_id")
     private AttendanceRecord relatedAttendance;
@@ -73,6 +75,7 @@ public class Warning {
     @Column(nullable = false, length = 20)
     private Status status = Status.OPEN;
 
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "issued_by")
     private UserEntity issuedBy;
