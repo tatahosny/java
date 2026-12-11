@@ -53,8 +53,10 @@ public class WarningController {
             @RequestParam(defaultValue = "20") int size,
             @AuthenticationPrincipal UserPrincipal currentUser) {
 
-        if (!permissionChecker.hasPermission("MANAGE_WARNINGS") && !permissionChecker.hasPermission("VIEW_ATTENDANCE")) {
-            // Can only view warnings for themselves
+        if (!permissionChecker.hasPermission("warnings.view")
+                && !permissionChecker.hasPermission("warnings.create")
+                && !permissionChecker.hasPermission("warnings.edit")
+                && !permissionChecker.hasPermission("attendance.view")) {
             return ApiResponse.ok(PagedResponse.from(warningService.getWarnings(currentUser.getId(), status, type, PageRequest.of(page, size))));
         }
 

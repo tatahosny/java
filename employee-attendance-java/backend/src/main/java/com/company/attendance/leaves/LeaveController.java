@@ -59,9 +59,9 @@ public class LeaveController {
             @RequestParam(defaultValue = "20") int size,
             @AuthenticationPrincipal UserPrincipal currentUser) {
 
-        // If user doesn't have MANAGE_LEAVES or VIEW_ATTENDANCE permission, they can only view their own
-        if (!permissionChecker.hasPermission("MANAGE_LEAVES") && !permissionChecker.hasPermission("VIEW_ATTENDANCE")) {
-            // Filter by own employee ID
+        if (!permissionChecker.hasPermission("leaves.manage")
+                && !permissionChecker.hasPermission("leaves.view")
+                && !permissionChecker.hasPermission("attendance.view")) {
             return ApiResponse.ok(PagedResponse.from(leaveService.getLeaveRequests(status, currentUser.getId(), PageRequest.of(page, size))));
         }
 
