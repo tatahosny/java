@@ -41,6 +41,12 @@ public class QrService {
      */
     @Transactional
     public QrTokenDto generateQrToken(UUID sessionId) {
+        return generateQrToken(sessionId, "CHECK_IN");
+    }
+
+    @Transactional
+    public QrTokenDto generateQrToken(UUID sessionId, String mode) {
+        String effectiveMode = ("CHECK_OUT".equalsIgnoreCase(mode)) ? "CHECK_OUT" : "CHECK_IN";
         AttendanceSession session = sessionRepository.findById(sessionId)
             .orElseThrow(() -> new BusinessException("Session not found", 404));
 
@@ -60,6 +66,7 @@ public class QrService {
         Map<String, Object> claims = new LinkedHashMap<>();
         claims.put("sessionId", sessionId.toString());
         claims.put("nonce", nonce);
+        claims.put("mode", effectiveMode);
         claims.put("iat", now.getEpochSecond());
         claims.put("exp", expiresAt.getEpochSecond());
 
@@ -80,6 +87,7 @@ public class QrService {
             .token(signedPayload)
             .nonce(nonce)
             .sessionId(sessionId)
+            .mode(effectiveMode)
             .expiresAt(expiresAt)
             .rotationIntervalSeconds(appConfig.getQrRotationInterval())
             .build();
@@ -164,6 +172,7 @@ public class QrService {
         private String token;
         private String nonce;
         private UUID sessionId;
+        private String mode;
         private Instant expiresAt;
         private int rotationIntervalSeconds;
     }

@@ -93,15 +93,15 @@ export default function MyLeavesPage() {
       <main className="max-w-4xl mx-auto px-4 py-8">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8 gap-4">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Leave Applications</h1>
-            <p className="text-gray-400 text-sm mt-1">Submit time-off requests and track approval statuses</p>
+            <h1 className="text-2xl font-bold tracking-tight">طلبات الإجازات والخروج</h1>
+            <p className="text-gray-400 text-sm mt-1">قدّم طلب إجازة وتابع حالة الموافقة</p>
           </div>
           <button
             onClick={() => setShowModal(true)}
-            className="inline-flex items-center space-x-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-sm font-semibold shadow-lg shadow-indigo-600/20 transition-all self-start sm:self-auto"
+            className="inline-flex items-center gap-2 px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl text-sm font-semibold shadow-lg shadow-cyan-600/20 transition-all self-start sm:self-auto"
           >
             <PlusCircle className="h-4 w-4" />
-            <span>Apply for Leave</span>
+            <span>تقديم طلب إجازة</span>
           </button>
         </div>
 
@@ -113,8 +113,8 @@ export default function MyLeavesPage() {
         ) : leaves.length === 0 ? (
           <div className="glass-panel p-12 rounded-2xl text-center text-gray-400">
             <CalendarDays className="h-12 w-12 mx-auto mb-3 opacity-30 text-indigo-400" />
-            <p className="font-medium text-white">No leave requests found</p>
-            <p className="text-sm mt-1">Click Apply for Leave to submit a request.</p>
+            <p className="font-medium text-white">لا توجد طلبات إجازة حالياً</p>
+            <p className="text-sm mt-1">اضغط على "تقديم طلب إجازة" لإرسال طلب جديد.</p>
           </div>
         ) : (
           <div className="space-y-3">

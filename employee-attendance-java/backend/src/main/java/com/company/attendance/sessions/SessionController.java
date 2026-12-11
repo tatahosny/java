@@ -79,7 +79,8 @@ public class SessionController {
     @GetMapping("/{id}/qr")
     public ResponseEntity<ApiResponse<QrService.QrTokenDto>> getQr(
             @PathVariable UUID id,
+            @RequestParam(defaultValue = "CHECK_IN") String mode,
             @AuthenticationPrincipal UserPrincipal principal) {
-        return ResponseEntity.ok(ApiResponse.ok(sessionService.generateQrCode(id, principal.getUserId())));
+        return ResponseEntity.ok(ApiResponse.ok(sessionService.generateQrCode(id, principal.getUserId(), mode)));
     }
 }

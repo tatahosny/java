@@ -57,15 +57,15 @@ public class MainShellView {
         sidebar.getChildren().add(brandBox);
 
         // Nav items
-        addNavItem(sidebar, "DASHBOARD", "📊 Dashboard", () -> showView(getDashboardView().getView()));
-        addNavItem(sidebar, "SESSION", "⚡ Live QR Kiosk", () -> showView(getLiveSessionView().getView()));
-        addNavItem(sidebar, "EMPLOYEES", "👥 Employees", () -> showView(getEmployeesView().getView()));
-        addNavItem(sidebar, "ATTENDANCE", "⏱ Attendance", () -> showView(getAttendanceView().getView()));
-        addNavItem(sidebar, "LEAVES", "🌴 Leave Requests", () -> showView(getLeavesView().getView()));
-        addNavItem(sidebar, "WARNINGS", "⚠️ Warnings", () -> showView(getWarningsView().getView()));
-        addNavItem(sidebar, "REPORTS", "📈 Reports & Export", () -> showView(getReportsView().getView()));
-        addNavItem(sidebar, "SETTINGS", "⚙ System Settings", () -> showView(getSettingsView().getView()));
-        addNavItem(sidebar, "AUDIT", "📜 Audit Trail", () -> showView(getAuditLogsView().getView()));
+        addNavItem(sidebar, "DASHBOARD", "📊 لوحة التحكم", () -> showView(getDashboardView().getView()));
+        addNavItem(sidebar, "SESSION", "⚡ كشك QR المباشر", () -> showView(getLiveSessionView().getView()));
+        addNavItem(sidebar, "EMPLOYEES", "👥 الموظفين", () -> showView(getEmployeesView().getView()));
+        addNavItem(sidebar, "ATTENDANCE", "⏱ الحضور والغياب", () -> showView(getAttendanceView().getView()));
+        addNavItem(sidebar, "LEAVES", "🌴 طلبات الإجازات", () -> showView(getLeavesView().getView()));
+        addNavItem(sidebar, "WARNINGS", "⚠️ التحذيرات", () -> showView(getWarningsView().getView()));
+        addNavItem(sidebar, "REPORTS", "📈 التقارير والتصدير", () -> showView(getReportsView().getView()));
+        addNavItem(sidebar, "SETTINGS", "⚙ إعدادات النظام", () -> showView(getSettingsView().getView()));
+        addNavItem(sidebar, "AUDIT", "📜 سجل التدقيق", () -> showView(getAuditLogsView().getView()));
 
         Region spacer = new Region();
         VBox.setVgrow(spacer, Priority.ALWAYS);
@@ -78,10 +78,10 @@ public class MainShellView {
         Label userName = new Label(AuthManager.getInstance().getFullName());
         userName.setStyle("-fx-font-weight: bold; -fx-text-fill: #FFFFFF; -fx-font-size: 13px;");
 
-        Label userPerms = new Label(AuthManager.getInstance().getPermissions().size() + " active permissions");
+        Label userPerms = new Label(AuthManager.getInstance().getPermissions().size() + " صلاحية نشطة");
         userPerms.setStyle("-fx-text-fill: #9CA3AF; -fx-font-size: 11px;");
 
-        Button logoutBtn = new Button("Sign Out");
+        Button logoutBtn = new Button("تسجيل الخروج");
         logoutBtn.getStyleClass().add("btn-secondary");
         logoutBtn.setMaxWidth(Double.MAX_VALUE);
         logoutBtn.setStyle("-fx-padding: 4px; -fx-font-size: 11px;");

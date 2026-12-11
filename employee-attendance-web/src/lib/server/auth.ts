@@ -62,12 +62,13 @@ export async function authenticateRequest(req: NextRequest): Promise<{ userId: s
   }
 }
 
-export async function verifyQrJwt(token: string): Promise<{ sessionId: string; nonce: string }> {
+export async function verifyQrJwt(token: string): Promise<{ sessionId: string; nonce: string; mode: string }> {
   const { payload } = await jwtVerify(token, getQrSigningKey());
   const sessionId = payload.sessionId ? String(payload.sessionId) : "";
   const nonce = payload.nonce ? String(payload.nonce) : "";
+  const mode = payload.mode ? String(payload.mode).toUpperCase() : "AUTO";
   if (!sessionId || !nonce) {
     throw new Error("Invalid QR token payload");
   }
-  return { sessionId, nonce };
+  return { sessionId, nonce, mode };
 }

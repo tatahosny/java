@@ -28,9 +28,9 @@ export default function Navbar() {
   if (!session) return null;
 
   const navLinks = [
-    { href: "/scanner", label: "QR Scanner", icon: QrCode },
-    { href: "/my-attendance", label: "History", icon: Clock },
-    { href: "/my-leaves", label: "Leaves", icon: CalendarDays },
+    { href: "/scanner", label: "مسح QR", icon: QrCode },
+    { href: "/my-attendance", label: "سجل الحضور", icon: Clock },
+    { href: "/my-leaves", label: "الإجازات", icon: CalendarDays },
   ];
 
   return (
@@ -42,8 +42,8 @@ export default function Navbar() {
           </div>
           <div>
             <span className="font-bold text-white tracking-wide">AttendX</span>
-            <span className="hidden sm:inline-block ml-2 text-xs bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 px-2 py-0.5 rounded-full font-medium">
-              Employee Portal
+            <span className="hidden sm:inline-block mr-2 text-xs bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 px-2 py-0.5 rounded-full font-medium">
+              بوابة الموظفين
             </span>
           </div>
         </div>
@@ -71,11 +71,11 @@ export default function Navbar() {
 
           <button
             onClick={handleLogout}
-            className="flex items-center space-x-1 text-gray-400 hover:text-red-400 px-3 py-1.5 rounded-lg text-sm transition-all"
-            title="Sign Out"
+            className="flex items-center gap-1 text-gray-400 hover:text-red-400 px-3 py-1.5 rounded-lg text-sm transition-all"
+            title="تسجيل الخروج"
           >
             <LogOut className="h-4 w-4" />
-            <span className="hidden sm:inline">Sign Out</span>
+            <span className="hidden sm:inline">خروج</span>
           </button>
         </div>
       </div>

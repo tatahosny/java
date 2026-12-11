@@ -120,9 +120,9 @@ public class SessionService {
     }
 
     @Transactional
-    public QrService.QrTokenDto generateQrCode(UUID sessionId, UUID currentUserId) {
+    public QrService.QrTokenDto generateQrCode(UUID sessionId, UUID currentUserId, String mode) {
         permissionChecker.requirePermission("attendance.sessions.manage");
-        return qrService.generateQrToken(sessionId);
+        return qrService.generateQrToken(sessionId, mode);
     }
 
     @Transactional(readOnly = true)

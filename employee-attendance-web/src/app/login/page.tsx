@@ -60,8 +60,8 @@ export default function LoginPage() {
           <div className="h-14 w-14 rounded-2xl bg-gradient-to-tr from-indigo-600 to-indigo-400 flex items-center justify-center shadow-lg shadow-indigo-500/25 mb-4">
             <QrCode className="h-8 w-8 text-white" />
           </div>
-          <h1 className="text-2xl font-bold text-white tracking-tight">Employee Portal</h1>
-          <p className="text-gray-400 text-sm mt-1">Sign in to scan attendance and manage leaves</p>
+          <h1 className="text-2xl font-bold text-white tracking-tight">بوابة الموظفين</h1>
+          <p className="text-gray-400 text-sm mt-1">سجّل دخولك لمسح رمز الحضور ومتابعة إجازاتك</p>
         </div>
 
         {error && (
@@ -74,7 +74,7 @@ export default function LoginPage() {
         <form onSubmit={handleSubmit} className="space-y-5">
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-gray-400 mb-2">
-              Username or Employee Code
+              اسم المستخدم أو كود الموظف
             </label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-500">
@@ -93,7 +93,7 @@ export default function LoginPage() {
 
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-gray-400 mb-2">
-              Password
+              كلمة المرور
             </label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-500">
@@ -119,7 +119,7 @@ export default function LoginPage() {
               <div className="h-5 w-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
             ) : (
               <>
-                <span>Sign In to Portal</span>
+                <span>تسجيل الدخول إلى البوابة</span>
                 <ArrowRight className="h-4 w-4" />
               </>
             )}
@@ -128,7 +128,7 @@ export default function LoginPage() {
 
         <div className="mt-8 pt-6 border-t border-gray-800 text-center">
           <p className="text-xs text-gray-500">
-            Enterprise Employee Attendance Management System
+            نظام إدارة حضور وانصراف الموظفين
           </p>
         </div>
       </div>

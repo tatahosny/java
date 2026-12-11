@@ -47,29 +47,29 @@ public class DashboardView {
         VBox titleBox = new VBox(4);
         HBox titleRow = new HBox(10);
         titleRow.setAlignment(Pos.CENTER_LEFT);
-        Label title = new Label("Command Center");
+        Label title = new Label("لوحة التحكم الرئيسية");
         title.getStyleClass().add("page-title");
-        Label livePill = new Label("● LIVE  •  " + LocalDate.now());
+        Label livePill = new Label("● مباشر  •  " + LocalDate.now());
         livePill.setStyle("-fx-background-color: rgba(16, 185, 129, 0.15); -fx-text-fill: #34D399; "
                 + "-fx-padding: 3px 10px; -fx-background-radius: 20px; -fx-font-size: 11px; -fx-font-weight: bold;");
         titleRow.getChildren().addAll(title, livePill);
 
-        Label subtitle = new Label("Real-time workforce attendance overview, KPIs, and quick operations");
+        Label subtitle = new Label("ملخص فوري لحضور الموظفين ومؤشرات الأداء اليومية");
         subtitle.getStyleClass().add("page-subtitle");
         titleBox.getChildren().addAll(titleRow, subtitle);
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        Button quickEmpBtn = new Button("+ Add Employee");
+        Button quickEmpBtn = new Button("+ إضافة موظف");
         quickEmpBtn.getStyleClass().add("btn-secondary");
         quickEmpBtn.setOnAction(e -> shellView.navigateTo("EMPLOYEES"));
 
-        Button quickQrBtn = new Button("⚡ Open QR Kiosk");
+        Button quickQrBtn = new Button("⚡ فتح كشك QR");
         quickQrBtn.getStyleClass().add("btn-primary");
         quickQrBtn.setOnAction(e -> shellView.navigateTo("SESSION"));
 
-        Button refreshBtn = new Button("↻ Refresh");
+        Button refreshBtn = new Button("↻ تحديث");
         refreshBtn.getStyleClass().add("btn-secondary");
         refreshBtn.setOnAction(e -> loadData());
 
@@ -80,11 +80,11 @@ public class DashboardView {
         statsGrid.setHgap(16);
         statsGrid.setVgap(14);
 
-        statsGrid.add(createStatCard("TOTAL WORKFORCE", "Active registered staff", "👥", totalEmpVal, "#22D3EE"), 0, 0);
-        statsGrid.add(createStatCard("PRESENT TODAY", "On-time check-ins", "✅", presentVal, "#10B981"), 1, 0);
-        statsGrid.add(createStatCard("LATE ARRIVALS", "Beyond grace window", "⏰", lateVal, "#F59E0B"), 2, 0);
-        statsGrid.add(createStatCard("ABSENT TODAY", "No check-in recorded", "🚫", absentVal, "#EF4444"), 0, 1);
-        statsGrid.add(createStatCard("APPROVED LEAVES", "Scheduled time-off", "🌴", leaveVal, "#38BDF8"), 1, 1);
+        statsGrid.add(createStatCard("إجمالي الموظفين", "الموظفون النشطون", "👥", totalEmpVal, "#22D3EE"), 0, 0);
+        statsGrid.add(createStatCard("الحاضرون اليوم", "تسجيل دخول في الموعد", "✅", presentVal, "#10B981"), 1, 0);
+        statsGrid.add(createStatCard("المتأخرون اليوم", "بعد فترة السماح", "⏰", lateVal, "#F59E0B"), 2, 0);
+        statsGrid.add(createStatCard("الغياب اليوم", "لم يسجلوا حضوراً", "🚫", absentVal, "#EF4444"), 0, 1);
+        statsGrid.add(createStatCard("إجازات معتمدة", "في إجازة رسمية", "🌴", leaveVal, "#38BDF8"), 1, 1);
         statsGrid.add(createRateCard(), 2, 1);
 
         for (int i = 0; i < 3; i++) {
@@ -101,24 +101,24 @@ public class DashboardView {
                 + "-fx-border-color: rgba(6, 182, 212, 0.45); -fx-padding: 18px 22px;");
 
         VBox bannerText = new VBox(4);
-        Label bannerTitle = new Label("Live Dynamic QR Attendance Kiosk");
+        Label bannerTitle = new Label("كشك الحضور والانصراف المباشر (QR)");
         bannerTitle.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #FFFFFF;");
-        Label bannerDesc = new Label("Launch a rotating 15-second cryptographic QR session for mobile employee check-in.");
+        Label bannerDesc = new Label("اعرض رمز QR دوار كل 15 ثانية لتسجيل حضور وانصراف الموظفين من هواتفهم.");
         bannerDesc.setStyle("-fx-font-size: 12px; -fx-text-fill: #94A3B8;");
         bannerText.getChildren().addAll(bannerTitle, bannerDesc);
 
         Region bannerSpacer = new Region();
         HBox.setHgrow(bannerSpacer, Priority.ALWAYS);
 
-        Button leavesShortcut = new Button("Leave Requests");
+        Button leavesShortcut = new Button("طلبات الإجازات");
         leavesShortcut.getStyleClass().add("btn-secondary");
         leavesShortcut.setOnAction(e -> shellView.navigateTo("LEAVES"));
 
-        Button reportsShortcut = new Button("Reports");
+        Button reportsShortcut = new Button("التقارير");
         reportsShortcut.getStyleClass().add("btn-secondary");
         reportsShortcut.setOnAction(e -> shellView.navigateTo("REPORTS"));
 
-        Button launchSessionBtn = new Button("Launch QR Kiosk ➔");
+        Button launchSessionBtn = new Button("تشغيل كشك QR ➔");
         launchSessionBtn.getStyleClass().add("btn-primary");
         launchSessionBtn.setOnAction(e -> shellView.navigateTo("SESSION"));
 
@@ -131,9 +131,9 @@ public class DashboardView {
 
         HBox tableHeader = new HBox(10);
         tableHeader.setAlignment(Pos.CENTER_LEFT);
-        Label tableTitle = new Label("Today's Live Attendance Feed");
+        Label tableTitle = new Label("سجل الحضور المباشر اليوم");
         tableTitle.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #F8FAFC;");
-        Label tableHint = new Label("Latest check-ins & check-outs");
+        Label tableHint = new Label("أحدث عمليات الدخول والخروج");
         tableHint.setStyle("-fx-font-size: 12px; -fx-text-fill: #64748B;");
         tableHeader.getChildren().addAll(tableTitle, tableHint);
 
@@ -179,7 +179,7 @@ public class DashboardView {
 
         HBox topRow = new HBox();
         topRow.setAlignment(Pos.CENTER_LEFT);
-        Label lbl = new Label("ATTENDANCE RATE");
+        Label lbl = new Label("نسبة الحضور");
         lbl.getStyleClass().add("stat-label");
         Region sp = new Region();
         HBox.setHgrow(sp, Priority.ALWAYS);

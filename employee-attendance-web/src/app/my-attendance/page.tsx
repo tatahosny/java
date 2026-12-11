@@ -43,8 +43,8 @@ export default function MyAttendancePage() {
       <main className="max-w-4xl mx-auto px-4 py-8">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8 gap-4">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">My Attendance History</h1>
-            <p className="text-gray-400 text-sm mt-1">Review your recent clock-in and clock-out logs</p>
+            <h1 className="text-2xl font-bold tracking-tight">سجل الحضور والانصراف</h1>
+            <p className="text-gray-400 text-sm mt-1">تابع مواعيد دخولك وخروجك وساعات التأخير</p>
           </div>
         </div>
 
@@ -55,8 +55,8 @@ export default function MyAttendancePage() {
         ) : records.length === 0 ? (
           <div className="glass-panel p-12 rounded-2xl text-center text-gray-400">
             <Clock className="h-12 w-12 mx-auto mb-3 opacity-30 text-indigo-400" />
-            <p className="font-medium text-white">No attendance records yet</p>
-            <p className="text-sm mt-1">Use the QR Scanner to clock-in today.</p>
+            <p className="font-medium text-white">لا توجد سجلات حضور بعد</p>
+            <p className="text-sm mt-1">استخدم ماسح الـ QR لتسجيل حضورك اليوم.</p>
           </div>
         ) : (
           <div className="glass-panel rounded-2xl border border-gray-800 overflow-hidden shadow-xl">
@@ -64,11 +64,11 @@ export default function MyAttendancePage() {
               <table className="w-full text-left text-sm">
                 <thead className="bg-gray-900/80 text-xs uppercase text-gray-400 border-b border-gray-800">
                   <tr>
-                    <th className="px-6 py-3.5 font-semibold">Date</th>
-                    <th className="px-6 py-3.5 font-semibold">Check-In</th>
-                    <th className="px-6 py-3.5 font-semibold">Check-Out</th>
-                    <th className="px-6 py-3.5 font-semibold">Delay</th>
-                    <th className="px-6 py-3.5 font-semibold">Status</th>
+                    <th className="px-6 py-3.5 font-semibold">التاريخ</th>
+                    <th className="px-6 py-3.5 font-semibold">وقت الدخول</th>
+                    <th className="px-6 py-3.5 font-semibold">وقت الخروج</th>
+                    <th className="px-6 py-3.5 font-semibold">التأخير</th>
+                    <th className="px-6 py-3.5 font-semibold">الحالة</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-800/60">

@@ -32,16 +32,16 @@ public class WarningsView {
         topBar.setAlignment(Pos.CENTER_LEFT);
 
         VBox titleBox = new VBox(4);
-        Label title = new Label("Disciplinary & Attendance Warnings");
+        Label title = new Label("التحذيرات والإنذارات التأديبية");
         title.getStyleClass().add("page-title");
-        Label subtitle = new Label("Track system infractions (unauthorized absence, allowance exceeded) and manual disciplinary notices");
+        Label subtitle = new Label("متابعة المخالفات التلقائية (الغياب بدون إذن، تجاوز الرصيد) وإصدار الإنذارات اليدوية");
         subtitle.getStyleClass().add("page-subtitle");
         titleBox.getChildren().addAll(title, subtitle);
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        Button issueBtn = new Button("+ Issue Manual Warning");
+        Button issueBtn = new Button("+ إصدار إنذار يدوي");
         issueBtn.getStyleClass().add("btn-danger");
         issueBtn.setOnAction(e -> showIssueWarningDialog());
 
@@ -57,23 +57,24 @@ public class WarningsView {
         statusFilter.getSelectionModel().selectFirst();
         statusFilter.setOnAction(e -> loadWarnings());
 
-        Button updateStatusBtn = new Button("✎ Change Status");
+        Button updateStatusBtn = new Button("✎ تغيير الحالة");
         updateStatusBtn.getStyleClass().add("btn-secondary");
         updateStatusBtn.setOnAction(e -> {
             WarningDto selected = warningsTable.getSelectionModel().getSelectedItem();
             if (selected == null) {
-                AlertHelper.showError("Selection Required", "Please select a warning to update.");
+                AlertHelper.showError("تنبيه", "يرجى تحديد إنذار لتحديث حالته.");
                 return;
             }
             showUpdateStatusDialog(selected);
         });
 
-        Button refreshBtn = new Button("↻ Refresh");
+        Button refreshBtn = new Button("↻ تحديث");
         refreshBtn.getStyleClass().add("btn-secondary");
         refreshBtn.setOnAction(e -> loadWarnings());
 
-        filterBar.getChildren().addAll(new Label("Status Filter:"), statusFilter, updateStatusBtn, refreshBtn);
+        filterBar.getChildren().addAll(new Label("الحالة:"), statusFilter, updateStatusBtn, refreshBtn);
 
+        warningsTable.setPlaceholder(new Label("لا توجد إنذارات أو مخالفات مسجلة حالياً"));
         setupTable();
         VBox.setVgrow(warningsTable, Priority.ALWAYS);
 
@@ -195,8 +196,8 @@ public class WarningsView {
         dialog.setResultConverter(btn -> {
             if (btn == issueType) {
                 EmployeeDto emp = empPicker.getValue();
-                if (emp == null || titleField.getText().trim().isEmpty()) {
-                    AlertHelper.showError("Validation Error", "Employee and Title are required.");
+                if (emp == null || titleField.getText().trim().isEmpty() || descArea.getText().trim().isEmpty()) {
+                    AlertHelper.showError("خطأ في البيانات", "الموظف وعنوان الإنذار والوصف مطلوبة.");
                     return null;
                 }
                 return Map.of(

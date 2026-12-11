@@ -31,30 +31,30 @@ public class LoginView {
         card.setStyle("-fx-padding: 36px; -fx-border-color: #1F2937; -fx-border-radius: 16px; -fx-background-radius: 16px; -fx-background-color: #111827;");
 
         // Header
-        Label badge = new Label("ENTERPRISE CONTROL CENTER");
+        Label badge = new Label("مركز التحكم الإداري");
         badge.getStyleClass().add("brand-badge");
 
-        Label title = new Label("Sign In");
+        Label title = new Label("تسجيل الدخول");
         title.setStyle("-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: #FFFFFF;");
 
-        Label subtitle = new Label("Authenticate with your administrative account");
+        Label subtitle = new Label("سجّل دخولك بحساب الإدارة للمتابعة");
         subtitle.setStyle("-fx-font-size: 13px; -fx-text-fill: #9CA3AF;");
 
         // Server URL input
-        Label serverLabel = new Label("Server URL");
+        Label serverLabel = new Label("رابط الخادم (Server URL)");
         serverLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: 600; -fx-text-fill: #D1D5DB;");
         TextField serverField = new TextField(ApiClient.getInstance().getBaseUrl());
         serverField.setPromptText("http://localhost:8080/api");
 
         // Username
-        Label usernameLabel = new Label("Username");
+        Label usernameLabel = new Label("اسم المستخدم");
         usernameLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: 600; -fx-text-fill: #D1D5DB;");
         TextField usernameField = new TextField();
         usernameField.setPromptText("admin");
         usernameField.setText("admin");
 
         // Password
-        Label passwordLabel = new Label("Password");
+        Label passwordLabel = new Label("كلمة المرور");
         passwordLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: 600; -fx-text-fill: #D1D5DB;");
         PasswordField passwordField = new PasswordField();
         passwordField.setPromptText("Enter password");
@@ -67,7 +67,7 @@ public class LoginView {
         errorLabel.setVisible(false);
 
         // Sign In Button
-        Button loginButton = new Button("Sign In to Control Center");
+        Button loginButton = new Button("دخول إلى مركز التحكم");
         loginButton.getStyleClass().add("btn-primary");
         loginButton.setMaxWidth(Double.MAX_VALUE);
         loginButton.setStyle("-fx-padding: 12px; -fx-font-size: 14px;");

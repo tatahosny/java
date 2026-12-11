@@ -40,6 +40,9 @@ public class LiveSessionView {
     private Timeline rotationTimer;
     private int secondsRemaining = 15;
     private static final int ROTATION_INTERVAL_SECONDS = 15;
+    private String qrMode = "CHECK_IN";
+    private final ToggleButton checkInModeBtn = new ToggleButton("🟢 QR تسجيل الدخول");
+    private final ToggleButton checkOutModeBtn = new ToggleButton("🟠 QR تسجيل الخروج");
 
     public LiveSessionView() {
         root = new VBox(20);
@@ -51,20 +54,20 @@ public class LiveSessionView {
         topBar.setAlignment(Pos.CENTER_LEFT);
 
         VBox titleBox = new VBox(4);
-        Label title = new Label("Live Attendance QR Kiosk");
+        Label title = new Label("كشك الحضور والانصراف المباشر (QR)");
         title.getStyleClass().add("page-title");
-        Label subtitle = new Label("Dynamic rolling QR code session for employee attendance clock-in");
+        Label subtitle = new Label("جلسات QR دوارة كل 15 ثانية لتسجيل حضور أو انصراف الموظفين بأمان");
         subtitle.getStyleClass().add("page-subtitle");
         titleBox.getChildren().addAll(title, subtitle);
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        Button newSessionBtn = new Button("+ Start New Session");
+        Button newSessionBtn = new Button("+ بدء جلسة جديدة");
         newSessionBtn.getStyleClass().add("btn-primary");
         newSessionBtn.setOnAction(e -> showStartSessionDialog());
 
-        topBar.getChildren().addAll(titleBox, spacer, new Label("Active Session:"), sessionPicker, newSessionBtn);
+        topBar.getChildren().addAll(titleBox, spacer, new Label("الجلسة:"), sessionPicker, newSessionBtn);
 
         sessionPicker.setPrefWidth(260);
         sessionPicker.setOnAction(e -> {
@@ -88,7 +91,35 @@ public class LiveSessionView {
         HBox statusBox = new HBox(12);
         statusBox.setAlignment(Pos.CENTER);
         sessionStatusBadge.getStyleClass().add("brand-badge");
-        statusBox.getChildren().addAll(new Label("Status:"), sessionStatusBadge);
+        statusBox.getChildren().addAll(new Label("الحالة:"), sessionStatusBadge);
+
+        // Mode Switcher: CHECK_IN vs CHECK_OUT QR
+        ToggleGroup modeGroup = new ToggleGroup();
+        checkInModeBtn.setToggleGroup(modeGroup);
+        checkOutModeBtn.setToggleGroup(modeGroup);
+        checkInModeBtn.setSelected(true);
+        checkInModeBtn.getStyleClass().add("btn-primary");
+        checkOutModeBtn.getStyleClass().add("btn-secondary");
+
+        checkInModeBtn.setOnAction(e -> {
+            qrMode = "CHECK_IN";
+            checkInModeBtn.getStyleClass().setAll("button", "btn-primary");
+            checkOutModeBtn.getStyleClass().setAll("button", "btn-secondary");
+            if (currentSession != null && "ACTIVE".equals(currentSession.getStatus())) {
+                fetchNextQrToken();
+            }
+        });
+        checkOutModeBtn.setOnAction(e -> {
+            qrMode = "CHECK_OUT";
+            checkOutModeBtn.getStyleClass().setAll("button", "btn-primary");
+            checkInModeBtn.getStyleClass().setAll("button", "btn-secondary");
+            if (currentSession != null && "ACTIVE".equals(currentSession.getStatus())) {
+                fetchNextQrToken();
+            }
+        });
+
+        HBox modeBar = new HBox(8, checkInModeBtn, checkOutModeBtn);
+        modeBar.setAlignment(Pos.CENTER);
 
         // QR Image Container with rounded glow border
         StackPane qrBox = new StackPane();
@@ -105,12 +136,12 @@ public class LiveSessionView {
         // Countdown Timer
         VBox timerBox = new VBox(6);
         timerBox.setAlignment(Pos.CENTER);
-        Label timerHeader = new Label("Token rotates in:");
+        Label timerHeader = new Label("يتجدد الرمز خلال:");
         timerHeader.setStyle("-fx-text-fill: #9CA3AF; -fx-font-size: 12px;");
-        countdownLabel.setStyle("-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #6366F1;");
+        countdownLabel.setStyle("-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #22D3EE;");
 
         rotationProgress.setPrefWidth(300);
-        rotationProgress.setStyle("-fx-accent: #6366F1;");
+        rotationProgress.setStyle("-fx-accent: #06B6D4;");
 
         timerBox.getChildren().addAll(timerHeader, countdownLabel, rotationProgress);
 
@@ -118,17 +149,17 @@ public class LiveSessionView {
         HBox actionsBox = new HBox(12);
         actionsBox.setAlignment(Pos.CENTER);
 
-        Button pauseBtn = new Button("⏸ Pause");
+        Button pauseBtn = new Button("⏸ إيقاف / استئناف");
         pauseBtn.getStyleClass().add("btn-secondary");
         pauseBtn.setOnAction(e -> togglePauseSession());
 
-        Button closeBtn = new Button("⏹ Close Session");
+        Button closeBtn = new Button("⏹ إغلاق الجلسة");
         closeBtn.getStyleClass().add("btn-danger");
         closeBtn.setOnAction(e -> closeSession());
 
         actionsBox.getChildren().addAll(pauseBtn, closeBtn);
 
-        qrCard.getChildren().addAll(statusBox, qrBox, timerBox, actionsBox);
+        qrCard.getChildren().addAll(statusBox, modeBar, qrBox, timerBox, actionsBox);
 
         // --- RIGHT CARD: LIVE ATTENDEE SCAN LOG ---
         VBox rightCard = new VBox(16);
@@ -139,9 +170,9 @@ public class LiveSessionView {
         rightHeader.setAlignment(Pos.CENTER_LEFT);
 
         VBox rightTitleBox = new VBox(2);
-        Label logTitle = new Label("Live Attendance Scan Stream");
+        Label logTitle = new Label("سجل المسح المباشر");
         logTitle.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #FFFFFF;");
-        Label logSub = new Label("Real-time scan verifications processed by the attendance engine");
+        Label logSub = new Label("عمليات التحقق الفوري من حضور وانصراف الموظفين");
         logSub.setStyle("-fx-font-size: 12px; -fx-text-fill: #9CA3AF;");
         rightTitleBox.getChildren().addAll(logTitle, logSub);
 
@@ -150,7 +181,7 @@ public class LiveSessionView {
 
         VBox countBox = new VBox(2);
         countBox.setAlignment(Pos.CENTER_RIGHT);
-        Label countLabel = new Label("CHECKED-IN");
+        Label countLabel = new Label("الحضور المسجل");
         countLabel.setStyle("-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #10B981;");
         attendeesCountVal.setStyle("-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #10B981;");
         countBox.getChildren().addAll(countLabel, attendeesCountVal);
@@ -265,7 +296,7 @@ public class LiveSessionView {
     private void fetchNextQrToken() {
         if (currentSession == null) return;
 
-        ApiClient.getInstance().getAsync("/sessions/" + currentSession.getId() + "/qr", new TypeReference<Map<String, Object>>() {})
+        ApiClient.getInstance().getAsync("/sessions/" + currentSession.getId() + "/qr?mode=" + qrMode, new TypeReference<Map<String, Object>>() {})
                 .thenAccept(res -> {
                     if (res != null && res.containsKey("data")) {
                         @SuppressWarnings("unchecked")

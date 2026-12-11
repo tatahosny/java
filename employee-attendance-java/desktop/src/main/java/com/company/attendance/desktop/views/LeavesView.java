@@ -31,16 +31,16 @@ public class LeavesView {
         topBar.setAlignment(Pos.CENTER_LEFT);
 
         VBox titleBox = new VBox(4);
-        Label title = new Label("Leave Requests Management");
+        Label title = new Label("إدارة طلبات الإجازات والخروج");
         title.getStyleClass().add("page-title");
-        Label subtitle = new Label("Review, approve, or reject employee leave applications");
+        Label subtitle = new Label("مراجعة طلبات الإجازات والأذونات والموافقة عليها أو رفضها");
         subtitle.getStyleClass().add("page-subtitle");
         titleBox.getChildren().addAll(title, subtitle);
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        Button reviewBtn = new Button("✓ Review Leave Request");
+        Button reviewBtn = new Button("✓ مراجعة الطلب");
         reviewBtn.getStyleClass().add("btn-primary");
         reviewBtn.setOnAction(e -> {
             LeaveRequestDto selected = leavesTable.getSelectionModel().getSelectedItem();
@@ -63,12 +63,13 @@ public class LeavesView {
         statusFilter.getSelectionModel().selectFirst();
         statusFilter.setOnAction(e -> loadLeaves());
 
-        Button refreshBtn = new Button("↻ Refresh");
+        Button refreshBtn = new Button("↻ تحديث");
         refreshBtn.getStyleClass().add("btn-secondary");
         refreshBtn.setOnAction(e -> loadLeaves());
 
-        filterBar.getChildren().addAll(new Label("Status Filter:"), statusFilter, refreshBtn);
+        filterBar.getChildren().addAll(new Label("فلتر الحالة:"), statusFilter, refreshBtn);
 
+        leavesTable.setPlaceholder(new Label("لا توجد طلبات إجازة أو خروج حالياً"));
         setupTable();
         VBox.setVgrow(leavesTable, Priority.ALWAYS);
 

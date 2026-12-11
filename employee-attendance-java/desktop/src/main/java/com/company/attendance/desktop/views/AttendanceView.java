@@ -24,6 +24,7 @@ public class AttendanceView {
     private final DatePicker endDatePicker = new DatePicker(LocalDate.now());
     private final ComboBox<String> statusFilter = new ComboBox<>();
     private final TextField searchField = new TextField();
+    private List<AttendanceRecordDto> allRecords = List.of();
 
     public AttendanceView() {
         root = new VBox(20);
@@ -35,16 +36,16 @@ public class AttendanceView {
         topBar.setAlignment(Pos.CENTER_LEFT);
 
         VBox titleBox = new VBox(4);
-        Label title = new Label("Attendance Records & Auditing");
+        Label title = new Label("سجلات الحضور والغياب");
         title.getStyleClass().add("page-title");
-        Label subtitle = new Label("Comprehensive clock-in history, discrepancy analysis, and manual corrections");
+        Label subtitle = new Label("متابعة سجل الحضور والانصراف والتأخير والتصحيح اليدوي");
         subtitle.getStyleClass().add("page-subtitle");
         titleBox.getChildren().addAll(title, subtitle);
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        Button correctBtn = new Button("✎ Manual Correction");
+        Button correctBtn = new Button("✎ تصحيح يدوي");
         correctBtn.getStyleClass().add("btn-primary");
         correctBtn.setOnAction(e -> {
             AttendanceRecordDto selected = recordsTable.getSelectionModel().getSelectedItem();
@@ -63,24 +64,26 @@ public class AttendanceView {
         filterBar.getStyleClass().add("card");
         filterBar.setStyle("-fx-padding: 12px 16px;");
 
-        searchField.setPromptText("Search employee...");
+        searchField.setPromptText("بحث باسم الموظف أو الكود...");
         searchField.setPrefWidth(200);
+        searchField.textProperty().addListener((obs, o, n) -> applySearchFilter());
 
         statusFilter.getItems().addAll("ALL", "PRESENT", "LATE", "ABSENT", "EARLY_DEPARTURE", "APPROVED_LEAVE");
         statusFilter.getSelectionModel().selectFirst();
 
-        Button searchBtn = new Button("Apply Filters");
+        Button searchBtn = new Button("تطبيق الفلتر");
         searchBtn.getStyleClass().add("btn-secondary");
         searchBtn.setOnAction(e -> loadRecords());
 
         filterBar.getChildren().addAll(
-                new Label("From:"), startDatePicker,
-                new Label("To:"), endDatePicker,
-                new Label("Status:"), statusFilter,
+                new Label("من:"), startDatePicker,
+                new Label("إلى:"), endDatePicker,
+                new Label("الحالة:"), statusFilter,
                 searchField,
                 searchBtn
         );
 
+        recordsTable.setPlaceholder(new Label("لا توجد سجلات حضور أو غياب في هذه الفترة"));
         setupTable();
         VBox.setVgrow(recordsTable, Priority.ALWAYS);
 
@@ -151,12 +154,25 @@ public class AttendanceView {
                         @SuppressWarnings("unchecked")
                         List<Map<String, Object>> content = (List<Map<String, Object>>) data.get("content");
                         if (content != null) {
-                            List<AttendanceRecordDto> list = ApiClient.getInstance().getObjectMapper().convertValue(
+                            allRecords = ApiClient.getInstance().getObjectMapper().convertValue(
                                     content, new TypeReference<List<AttendanceRecordDto>>() {});
-                            Platform.runLater(() -> recordsTable.getItems().setAll(list));
+                            Platform.runLater(this::applySearchFilter);
                         }
                     }
                 }).exceptionally(ex -> null);
+    }
+
+    private void applySearchFilter() {
+        String q = searchField.getText() != null ? searchField.getText().trim().toLowerCase() : "";
+        if (q.isEmpty()) {
+            recordsTable.getItems().setAll(allRecords);
+            return;
+        }
+        recordsTable.getItems().setAll(allRecords.stream().filter(r ->
+                r.getEmployee() != null && (
+                        (r.getEmployee().getFullName() != null && r.getEmployee().getFullName().toLowerCase().contains(q)) ||
+                        (r.getEmployee().getEmployeeCode() != null && r.getEmployee().getEmployeeCode().toLowerCase().contains(q))
+                )).toList());
     }
 
     private void showCorrectionDialog(AttendanceRecordDto record) {

@@ -36,16 +36,16 @@ public class EmployeesView {
         topBar.setAlignment(Pos.CENTER_LEFT);
 
         VBox titleBox = new VBox(4);
-        Label title = new Label("Employee Directory");
+        Label title = new Label("دليل الموظفين");
         title.getStyleClass().add("page-title");
-        Label subtitle = new Label("Manage personnel records, departments, and granular system permissions");
+        Label subtitle = new Label("إدارة بيانات العاملين والأقسام وصلاحيات النظام");
         subtitle.getStyleClass().add("page-subtitle");
         titleBox.getChildren().addAll(title, subtitle);
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        Button addEmpBtn = new Button("+ Add New Employee");
+        Button addEmpBtn = new Button("+ إضافة موظف جديد");
         addEmpBtn.getStyleClass().add("btn-primary");
         addEmpBtn.setOnAction(e -> showAddEmployeeDialog());
 
@@ -57,7 +57,7 @@ public class EmployeesView {
         filterBar.getStyleClass().add("card");
         filterBar.setStyle("-fx-padding: 12px 16px;");
 
-        searchField.setPromptText("Search by employee name or code...");
+        searchField.setPromptText("بحث بالاسم أو كود الموظف...");
         searchField.setPrefWidth(300);
         searchField.textProperty().addListener((obs, oldVal, newVal) -> applyFilters());
 
@@ -68,7 +68,7 @@ public class EmployeesView {
         deptFilter.setPrefWidth(200);
         deptFilter.setOnAction(e -> applyFilters());
 
-        Button permBtn = new Button("🛡 Manage Permissions");
+        Button permBtn = new Button("🛡 إدارة الصلاحيات");
         permBtn.getStyleClass().add("btn-secondary");
         permBtn.setOnAction(e -> {
             EmployeeDto selected = employeeTable.getSelectionModel().getSelectedItem();
@@ -82,7 +82,7 @@ public class EmployeesView {
         Region filterSpacer = new Region();
         HBox.setHgrow(filterSpacer, Priority.ALWAYS);
 
-        Button refreshBtn = new Button("↻ Refresh");
+        Button refreshBtn = new Button("↻ تحديث");
         refreshBtn.getStyleClass().add("btn-secondary");
         refreshBtn.setOnAction(e -> loadEmployees());
 

@@ -59,9 +59,9 @@ export async function apiRequest<T>(
   return data?.data ?? data;
 }
 
-export async function submitQrScan(token: string) {
+export async function submitQrScan(token: string, action: "preview" | "confirm" = "confirm") {
   return apiRequest("/attendance/scan", {
     method: "POST",
-    body: JSON.stringify({ token }),
+    body: JSON.stringify({ token, action }),
   });
 }
