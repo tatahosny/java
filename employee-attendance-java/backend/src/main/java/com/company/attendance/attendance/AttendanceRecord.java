@@ -3,6 +3,7 @@ package com.company.attendance.attendance;
 import com.company.attendance.employees.Employee;
 import com.company.attendance.employees.UserEntity;
 import com.company.attendance.sessions.AttendanceSession;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -35,6 +36,7 @@ public class AttendanceRecord {
     @Column(name = "attendance_date", nullable = false)
     private LocalDate attendanceDate;
 
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "session_id")
     private AttendanceSession session;
@@ -82,6 +84,7 @@ public class AttendanceRecord {
     @Column(name = "is_manually_corrected", nullable = false)
     private boolean manuallyCorrected = false;
 
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "corrected_by")
     private UserEntity correctedBy;
