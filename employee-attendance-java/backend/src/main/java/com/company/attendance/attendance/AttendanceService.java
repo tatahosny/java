@@ -11,15 +11,20 @@ import com.company.attendance.sessions.AttendanceSession;
 import com.company.attendance.sessions.QrService;
 import com.company.attendance.sessions.QrUsedNonceRepository;
 import com.company.attendance.sessions.SessionRepository;
+import jakarta.persistence.criteria.JoinType;
+import jakarta.persistence.criteria.Predicate;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.*;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -230,7 +235,30 @@ public class AttendanceService {
             UUID departmentId, AttendanceRecord.AttendanceStatus status,
             Pageable pageable) {
         permissionChecker.requirePermission("attendance.view");
-        return recordRepository.searchRecords(employeeId, from, to, departmentId, status, pageable);
+        Specification<AttendanceRecord> spec = (root, query, cb) -> {
+            if (query.getResultType() != Long.class && query.getResultType() != long.class) {
+                var empFetch = root.fetch("employee", JoinType.LEFT);
+                empFetch.fetch("department", JoinType.LEFT);
+            }
+            List<Predicate> predicates = new ArrayList<>();
+            if (employeeId != null) {
+                predicates.add(cb.equal(root.get("employee").get("id"), employeeId));
+            }
+            if (from != null) {
+                predicates.add(cb.greaterThanOrEqualTo(root.get("attendanceDate"), from));
+            }
+            if (to != null) {
+                predicates.add(cb.lessThanOrEqualTo(root.get("attendanceDate"), to));
+            }
+            if (departmentId != null) {
+                predicates.add(cb.equal(root.get("employee").get("department").get("id"), departmentId));
+            }
+            if (status != null) {
+                predicates.add(cb.equal(root.get("status"), status));
+            }
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+        return recordRepository.findAll(spec, pageable);
     }
 
     @Transactional(readOnly = true)
