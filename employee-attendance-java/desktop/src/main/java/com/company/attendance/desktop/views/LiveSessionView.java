@@ -29,6 +29,7 @@ public class LiveSessionView {
     private final VBox root;
     private final ComboBox<SessionDto> sessionPicker = new ComboBox<>();
     private final ImageView qrImageView = new ImageView();
+    private final Label qrPlaceholder = new Label("Click '+ Start New Session'\nto display live QR code");
     private final Label countdownLabel = new Label("15s");
     private final ProgressBar rotationProgress = new ProgressBar(1.0);
     private final Label sessionStatusBadge = new Label("NO ACTIVE SESSION");
@@ -97,7 +98,9 @@ public class LiveSessionView {
         qrImageView.setFitWidth(280);
         qrImageView.setFitHeight(280);
         qrImageView.setPreserveRatio(true);
-        qrBox.getChildren().add(qrImageView);
+        qrPlaceholder.setStyle("-fx-text-fill: #475569; -fx-font-size: 13px; -fx-font-weight: bold; -fx-text-alignment: CENTER;");
+        qrPlaceholder.setWrapText(true);
+        qrBox.getChildren().addAll(qrPlaceholder, qrImageView);
 
         // Countdown Timer
         VBox timerBox = new VBox(6);
@@ -208,8 +211,12 @@ public class LiveSessionView {
                             Platform.runLater(() -> {
                                 sessionPicker.getItems().setAll(sessions);
                                 if (!sessions.isEmpty()) {
-                                    sessionPicker.getSelectionModel().selectFirst();
-                                    selectSession(sessions.get(0));
+                                    SessionDto preferred = sessions.stream()
+                                            .filter(s -> "ACTIVE".equals(s.getStatus()))
+                                            .findFirst()
+                                            .orElse(sessions.get(0));
+                                    sessionPicker.getSelectionModel().select(preferred);
+                                    selectSession(preferred);
                                 }
                             });
                         }
@@ -226,9 +233,11 @@ public class LiveSessionView {
         }
 
         if ("ACTIVE".equals(session.getStatus())) {
+            qrPlaceholder.setVisible(false);
             startRotationCycle();
         } else {
             qrImageView.setImage(null);
+            qrPlaceholder.setVisible(true);
             countdownLabel.setText("SESSION " + session.getStatus());
         }
         loadSessionAttendees();
@@ -267,7 +276,10 @@ public class LiveSessionView {
 
                         if (tokenPayload != null) {
                             Image qrImg = QrGenerator.generateQrImage(tokenPayload, 280, 280);
-                            Platform.runLater(() -> qrImageView.setImage(qrImg));
+                            Platform.runLater(() -> {
+                                qrPlaceholder.setVisible(false);
+                                qrImageView.setImage(qrImg);
+                            });
                         }
                     }
                 }).exceptionally(ex -> {

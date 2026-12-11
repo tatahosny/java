@@ -37,6 +37,13 @@ public class AuthManager {
         this.permissions = permissions != null ? new HashSet<>(permissions) : new HashSet<>();
     }
 
+    public synchronized void updateTokens(String accessToken, String refreshToken) {
+        this.accessToken = accessToken;
+        if (refreshToken != null && !refreshToken.isBlank()) {
+            this.refreshToken = refreshToken;
+        }
+    }
+
     public void clear() {
         this.accessToken = null;
         this.refreshToken = null;

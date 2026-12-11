@@ -12,7 +12,9 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 
 /**
  * Robust HTTP client handling all REST calls to the Spring Boot backend.
@@ -76,23 +78,14 @@ public class ApiClient {
     }
 
     public <T> CompletableFuture<T> getAsync(String endpoint, TypeReference<T> typeRef) {
-        HttpRequest request = createRequestBuilder(endpoint)
-                .GET()
-                .build();
-
-        return httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString())
-                .thenApply(response -> handleResponse(response, typeRef));
+        return sendWithRefresh(endpoint, () -> createRequestBuilder(endpoint).GET().build(), typeRef);
     }
 
     public <T> CompletableFuture<T> postAsync(String endpoint, Object body, TypeReference<T> typeRef) {
         try {
             String json = body != null ? objectMapper.writeValueAsString(body) : "";
-            HttpRequest request = createRequestBuilder(endpoint)
-                    .POST(HttpRequest.BodyPublishers.ofString(json))
-                    .build();
-
-            return httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString())
-                    .thenApply(response -> handleResponse(response, typeRef));
+            return sendWithRefresh(endpoint, () -> createRequestBuilder(endpoint)
+                    .POST(HttpRequest.BodyPublishers.ofString(json)).build(), typeRef);
         } catch (Exception e) {
             return CompletableFuture.failedFuture(e);
         }
@@ -101,24 +94,69 @@ public class ApiClient {
     public <T> CompletableFuture<T> putAsync(String endpoint, Object body, TypeReference<T> typeRef) {
         try {
             String json = body != null ? objectMapper.writeValueAsString(body) : "";
-            HttpRequest request = createRequestBuilder(endpoint)
-                    .PUT(HttpRequest.BodyPublishers.ofString(json))
-                    .build();
-
-            return httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString())
-                    .thenApply(response -> handleResponse(response, typeRef));
+            return sendWithRefresh(endpoint, () -> createRequestBuilder(endpoint)
+                    .PUT(HttpRequest.BodyPublishers.ofString(json)).build(), typeRef);
         } catch (Exception e) {
             return CompletableFuture.failedFuture(e);
         }
     }
 
     public <T> CompletableFuture<T> deleteAsync(String endpoint, TypeReference<T> typeRef) {
-        HttpRequest request = createRequestBuilder(endpoint)
-                .DELETE()
-                .build();
+        return sendWithRefresh(endpoint, () -> createRequestBuilder(endpoint).DELETE().build(), typeRef);
+    }
 
-        return httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString())
-                .thenApply(response -> handleResponse(response, typeRef));
+    private <T> CompletableFuture<T> sendWithRefresh(String endpoint, Supplier<HttpRequest> requestFactory, TypeReference<T> typeRef) {
+        return httpClient.sendAsync(requestFactory.get(), HttpResponse.BodyHandlers.ofString())
+                .thenCompose(response -> {
+                    if (response.statusCode() == 401
+                            && !endpoint.contains("/auth/login")
+                            && !endpoint.contains("/auth/refresh")
+                            && AuthManager.getInstance().getRefreshToken() != null) {
+                        return refreshAccessToken().thenCompose(refreshed -> {
+                            if (refreshed) {
+                                return httpClient.sendAsync(requestFactory.get(), HttpResponse.BodyHandlers.ofString())
+                                        .thenApply(retryRes -> handleResponse(retryRes, typeRef));
+                            }
+                            return CompletableFuture.completedFuture(handleResponse(response, typeRef));
+                        });
+                    }
+                    return CompletableFuture.completedFuture(handleResponse(response, typeRef));
+                });
+    }
+
+    private synchronized CompletableFuture<Boolean> refreshAccessToken() {
+        String refreshToken = AuthManager.getInstance().getRefreshToken();
+        if (refreshToken == null || refreshToken.isBlank()) {
+            return CompletableFuture.completedFuture(false);
+        }
+        try {
+            String json = objectMapper.writeValueAsString(Map.of("refreshToken", refreshToken));
+            HttpRequest req = HttpRequest.newBuilder()
+                    .uri(URI.create(baseUrl + "/auth/refresh"))
+                    .timeout(Duration.ofSeconds(15))
+                    .header("Content-Type", "application/json")
+                    .header("Accept", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(json))
+                    .build();
+            return httpClient.sendAsync(req, HttpResponse.BodyHandlers.ofString())
+                    .thenApply(res -> {
+                        if (res.statusCode() >= 200 && res.statusCode() < 300) {
+                            try {
+                                JsonNode root = objectMapper.readTree(res.body());
+                                JsonNode data = root.get("data");
+                                if (data != null && data.has("accessToken")) {
+                                    String newAccess = data.get("accessToken").asText();
+                                    String newRefresh = data.has("refreshToken") ? data.get("refreshToken").asText() : null;
+                                    AuthManager.getInstance().updateTokens(newAccess, newRefresh);
+                                    return true;
+                                }
+                            } catch (Exception ignored) {}
+                        }
+                        return false;
+                    }).exceptionally(ex -> false);
+        } catch (Exception e) {
+            return CompletableFuture.completedFuture(false);
+        }
     }
 
     public CompletableFuture<byte[]> downloadBytesAsync(String endpoint) {
