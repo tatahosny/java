@@ -83,7 +83,7 @@ public class AttendanceService {
             message = processCheckOut(employee, session, nonce,
                 existingRecord.get(), ipAddress);
         } else {
-            throw new BusinessException("Check-in and check-out already recorded for today.", 400);
+            throw new BusinessException("تم تسجيل حضورك وانصرافك اليوم بالفعل، لا يمكن تسجيل الدخول مرة أخرى.", 400);
         }
 
         // Mark nonce as used (replay protection)
@@ -102,9 +102,17 @@ public class AttendanceService {
     private String processCheckIn(Employee employee, AttendanceSession session,
                                    String nonce, LocalDate date, String ipAddress) {
         Instant now = Instant.now();
+        Instant sessionStart = session.getStartedAt() != null ? session.getStartedAt() : now;
+        long minutesSinceStart = Math.max(0, Duration.between(sessionStart, now).toMinutes());
 
-        // Get applicable schedule
-        ScheduleDay scheduleDay = getScheduleDay(employee, session, date);
+        if (session.getAbsentCutoffMinutes() > 0 && minutesSinceStart > session.getAbsentCutoffMinutes()) {
+            throw new BusinessException(
+                "انتهت مهلة تسجيل الحضور لهذه الجلسة (" + session.getAbsentCutoffMinutes() + " دقيقة)، لم يتم احتساب حضورك.",
+                400);
+        }
+
+        boolean isLate = minutesSinceStart > session.getGraceMinutes();
+        int lateMinutes = isLate ? (int) (minutesSinceStart - session.getGraceMinutes()) : 0;
 
         // Create attendance record
         AttendanceRecord record = new AttendanceRecord();
@@ -112,17 +120,12 @@ public class AttendanceService {
         record.setAttendanceDate(date);
         record.setSession(session);
         record.setCheckInTime(now);
-
-        if (scheduleDay != null && scheduleDay.isWorkingDay()) {
-            record.setScheduledStart(scheduleDay.getStartTime());
-            record.setScheduledEnd(scheduleDay.getEndTime());
-        }
-
-        // Calculate current state (no checkout yet)
-        AttendanceCalculationEngine.AttendanceCalculationResult calc =
-            calculationEngine.calculate(now, null, scheduleDay, date, ZoneId.systemDefault());
-
-        applyCalculation(record, calc);
+        record.setScheduledStart(LocalTime.ofInstant(sessionStart, ZoneId.systemDefault()));
+        record.setScheduledEnd(LocalTime.ofInstant(sessionStart.plus(Duration.ofMinutes(session.getWorkDurationMinutes())), ZoneId.systemDefault()));
+        record.setScheduledMinutes(session.getWorkDurationMinutes());
+        record.setLate(isLate);
+        record.setLateMinutes(lateMinutes);
+        record.setStatus(isLate ? AttendanceRecord.AttendanceStatus.LATE : AttendanceRecord.AttendanceStatus.PRESENT);
         record.setMissingCheckout(true); // Will be cleared on checkout
         recordRepository.save(record);
 
@@ -133,27 +136,35 @@ public class AttendanceService {
             record.getId(), null, null, ipAddress,
             "Check-in recorded for " + employee.getFullName());
 
-        return calc.isLate()
-            ? "Check-in recorded. You are " + calc.getLateMinutes() + " minutes late."
-            : "Check-in recorded successfully. Welcome!";
+        return isLate
+            ? "تم تسجيل الحضور مع تأخير " + lateMinutes + " دقيقة."
+            : "تم تسجيل الحضور بنجاح. أهلاً بك!";
     }
 
     private String processCheckOut(Employee employee, AttendanceSession session,
                                     String nonce, AttendanceRecord record, String ipAddress) {
         Instant now = Instant.now();
+        Instant sessionStart = session.getStartedAt() != null ? session.getStartedAt() : record.getCheckInTime();
+        Instant expectedEnd = sessionStart.plus(Duration.ofMinutes(session.getWorkDurationMinutes()));
 
-        // Get applicable schedule
-        ScheduleDay scheduleDay = getScheduleDay(employee, session, record.getAttendanceDate());
+        int actualMinutes = (int) Math.max(0, Duration.between(record.getCheckInTime(), now).toMinutes());
+        int earlyMinutes = now.isBefore(expectedEnd) ? (int) Duration.between(now, expectedEnd).toMinutes() : 0;
+        boolean isEarly = earlyMinutes > 0;
+        int overtimeMinutes = now.isAfter(expectedEnd) ? (int) Duration.between(expectedEnd, now).toMinutes() : 0;
+
+        AttendanceRecord.AttendanceStatus finalStatus =
+            (record.isLate() && isEarly) ? AttendanceRecord.AttendanceStatus.LATE_AND_EARLY
+            : record.isLate() ? AttendanceRecord.AttendanceStatus.LATE
+            : isEarly ? AttendanceRecord.AttendanceStatus.EARLY_DEPARTURE
+            : AttendanceRecord.AttendanceStatus.PRESENT;
 
         record.setCheckOutTime(now);
         record.setMissingCheckout(false);
-
-        // Recalculate with both check-in and check-out
-        AttendanceCalculationEngine.AttendanceCalculationResult calc =
-            calculationEngine.calculate(record.getCheckInTime(), now, scheduleDay,
-                record.getAttendanceDate(), ZoneId.systemDefault());
-
-        applyCalculation(record, calc);
+        record.setActualMinutesWorked(actualMinutes);
+        record.setEarlyDeparture(isEarly);
+        record.setEarlyDepartureMinutes(earlyMinutes);
+        record.setOvertimeMinutes(overtimeMinutes);
+        record.setStatus(finalStatus);
         recordRepository.save(record);
 
         // Create event
@@ -163,9 +174,9 @@ public class AttendanceService {
             record.getId(), null, null, ipAddress,
             "Check-out recorded for " + employee.getFullName());
 
-        return calc.isEarlyDeparture()
-            ? "Check-out recorded. Early departure by " + calc.getEarlyDepartureMinutes() + " minutes."
-            : "Check-out recorded successfully. Have a great day!";
+        return isEarly
+            ? "تم تسجيل الانصراف المبكر قبل الموعد بـ " + earlyMinutes + " دقيقة."
+            : "تم تسجيل الانصراف بنجاح. نتمنى لك يوماً سعيداً!";
     }
 
     private void applyCalculation(AttendanceRecord record,
@@ -243,6 +254,17 @@ public class AttendanceService {
             "ATTENDANCE_RECORD", record.getId(), null, null, null,
             "Status corrected to " + status + (reason != null ? ": " + reason : ""));
         return record;
+    }
+
+    @Transactional
+    public void deleteAttendance(UUID recordId) {
+        permissionChecker.requirePermission("attendance.delete");
+        AttendanceRecord record = recordRepository.findById(recordId)
+            .orElseThrow(() -> new BusinessException("Attendance record not found", 404));
+        recordRepository.delete(record);
+        auditService.log(permissionChecker.getCurrentUserId(), "ATTENDANCE_DELETED",
+            "ATTENDANCE_RECORD", recordId, null, null, null,
+            "Deleted attendance record for date " + record.getAttendanceDate());
     }
 
     @lombok.Builder

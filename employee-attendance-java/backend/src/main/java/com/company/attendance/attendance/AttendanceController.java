@@ -86,6 +86,15 @@ public class AttendanceController {
     }
 
     /**
+     * Delete an attendance record.
+     */
+    @DeleteMapping("/{id}")
+    public ResponseEntity<ApiResponse<Void>> delete(@PathVariable UUID id) {
+        attendanceService.deleteAttendance(id);
+        return ResponseEntity.ok(ApiResponse.okMessage("تم حذف سجل الحضور بنجاح"));
+    }
+
+    /**
      * Get my attendance for a specific date (employee self-service).
      */
     @GetMapping("/my/{date}")

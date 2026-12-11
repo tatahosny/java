@@ -62,7 +62,8 @@ export async function POST(req: NextRequest) {
 
     const runLogic = async (client: any, commitChanges: boolean) => {
       const sessRes = await client.query(
-        `SELECT id, name, status, schedule_id FROM attendance_sessions WHERE id = $1 LIMIT 1`,
+        `SELECT id, name, status, schedule_id, started_at, grace_minutes, absent_cutoff_minutes, work_duration_minutes
+         FROM attendance_sessions WHERE id = $1 LIMIT 1`,
         [decoded.sessionId]
       );
       if (sessRes.rows.length === 0 || sessRes.rows[0].status !== "ACTIVE") {
@@ -88,25 +89,11 @@ export async function POST(req: NextRequest) {
 
       const now = new Date();
       const todayStr = now.toISOString().slice(0, 10);
-      const dayOfWeek = now.getDay();
-
-      let schedStart: string | null = null;
-      let schedEnd: string | null = null;
-      let graceMinutes = 30;
-      const schedRes = await client.query(
-        `SELECT sd.start_time, sd.end_time, sd.late_threshold_minutes
-         FROM schedule_days sd
-         JOIN work_schedules ws ON ws.id = sd.schedule_id
-         WHERE ($1::uuid IS NOT NULL AND ws.id = $1::uuid OR ($1::uuid IS NULL AND ws.is_default = TRUE))
-           AND sd.day_of_week = $2
-         LIMIT 1`,
-        [session.schedule_id || null, dayOfWeek]
-      );
-      if (schedRes.rows.length > 0) {
-        schedStart = schedRes.rows[0].start_time;
-        schedEnd = schedRes.rows[0].end_time;
-        graceMinutes = schedRes.rows[0].late_threshold_minutes ?? 30;
-      }
+      const sessionStart = session.started_at ? new Date(session.started_at) : now;
+      const minutesSinceStart = Math.max(0, Math.floor((now.getTime() - sessionStart.getTime()) / 60000));
+      const graceMinutes = session.grace_minutes ?? 15;
+      const absentCutoffMinutes = session.absent_cutoff_minutes ?? 60;
+      const workDurationMinutes = session.work_duration_minutes ?? 480;
 
       const recRes = await client.query(
         `SELECT * FROM attendance_records WHERE employee_id = $1 AND attendance_date = $2::date LIMIT 1`,
@@ -116,6 +103,11 @@ export async function POST(req: NextRequest) {
 
       const hasCheckedIn = Boolean(existing && existing.check_in_time);
       const hasCheckedOut = Boolean(existing && existing.check_out_time);
+
+      // ممنوع الموظف يحضر ويخرج ويسجل دخول تاني في نفس اليوم
+      if (hasCheckedIn && hasCheckedOut) {
+        throw { status: 400, message: "تم تسجيل حضورك وانصرافك اليوم بالفعل، ممنوع تسجيل الدخول مرة أخرى." };
+      }
 
       let targetEvent: "CHECK_IN" | "CHECK_OUT";
       if (decoded.mode === "CHECK_IN") {
@@ -127,28 +119,25 @@ export async function POST(req: NextRequest) {
         if (!hasCheckedIn) {
           throw { status: 400, message: "لم يتم تسجيل حضورك اليوم بعد. امسح رمز QR الدخول أولاً." };
         }
-        if (hasCheckedOut) {
-          throw { status: 400, message: "تم تسجيل انصرافك اليوم بالفعل." };
-        }
         targetEvent = "CHECK_OUT";
       } else {
-        if (!hasCheckedIn) targetEvent = "CHECK_IN";
-        else if (!hasCheckedOut) targetEvent = "CHECK_OUT";
-        else throw { status: 400, message: "تم تسجيل الحضور والانصراف لهذا اليوم بالفعل." };
+        targetEvent = !hasCheckedIn ? "CHECK_IN" : "CHECK_OUT";
       }
 
-      const nowMinutes = now.getUTCHours() * 60 + now.getUTCMinutes();
-      const startMins = parseTimeToMinutes(schedStart);
-      const endMins = parseTimeToMinutes(schedEnd);
-
       if (targetEvent === "CHECK_IN") {
-        let lateMinutes = 0;
-        let isLate = false;
-        if (startMins !== null && nowMinutes > startMins + graceMinutes) {
-          lateMinutes = nowMinutes - startMins;
-          isLate = true;
+        if (absentCutoffMinutes > 0 && minutesSinceStart > absentCutoffMinutes) {
+          throw {
+            status: 400,
+            message: `انتهت مهلة تسجيل الحضور لهذه الجلسة (${absentCutoffMinutes} دقيقة)، لم يتم احتساب حضورك.`,
+          };
         }
+
+        const isLate = minutesSinceStart > graceMinutes;
+        const lateMinutes = isLate ? minutesSinceStart - graceMinutes : 0;
         const status = isLate ? "LATE" : "PRESENT";
+        const schedStartStr = sessionStart.toISOString().slice(11, 19);
+        const schedEndDate = new Date(sessionStart.getTime() + workDurationMinutes * 60000);
+        const schedEndStr = schedEndDate.toISOString().slice(11, 19);
 
         if (commitChanges) {
           await client.query(
@@ -159,8 +148,8 @@ export async function POST(req: NextRequest) {
           const upsertRes = await client.query(
             `INSERT INTO attendance_records
                (employee_id, attendance_date, session_id, check_in_time, scheduled_start, scheduled_end,
-                late_minutes, status, is_late, has_missing_checkout)
-             VALUES ($1, $2::date, $3, $4, $5::time, $6::time, $7, $8, $9, TRUE)
+                scheduled_minutes, late_minutes, status, is_late, has_missing_checkout)
+             VALUES ($1, $2::date, $3, $4, $5::time, $6::time, $7, $8, $9, $10, TRUE)
              ON CONFLICT (employee_id, attendance_date) DO UPDATE SET
                session_id = EXCLUDED.session_id,
                check_in_time = EXCLUDED.check_in_time,
@@ -170,7 +159,7 @@ export async function POST(req: NextRequest) {
                has_missing_checkout = TRUE,
                updated_at = NOW()
              RETURNING id`,
-            [employee.id, todayStr, session.id, now, schedStart, schedEnd, lateMinutes, status, isLate]
+            [employee.id, todayStr, session.id, now, schedStartStr, schedEndStr, workDurationMinutes, lateMinutes, status, isLate]
           );
 
           await client.query(
@@ -207,12 +196,9 @@ export async function POST(req: NextRequest) {
       // CHECK_OUT
       const checkInTime = new Date(existing.check_in_time);
       const actualMinutesWorked = Math.max(0, Math.round((now.getTime() - checkInTime.getTime()) / 60000));
-      let earlyDepMinutes = 0;
-      let isEarly = false;
-      if (endMins !== null && nowMinutes < endMins) {
-        earlyDepMinutes = endMins - nowMinutes;
-        isEarly = true;
-      }
+      const expectedEnd = new Date(sessionStart.getTime() + workDurationMinutes * 60000);
+      const earlyDepMinutes = now < expectedEnd ? Math.round((expectedEnd.getTime() - now.getTime()) / 60000) : 0;
+      const isEarly = earlyDepMinutes > 0;
       const status =
         existing.is_late && isEarly
           ? "LATE_AND_EARLY"

@@ -31,7 +31,9 @@ public class SessionService {
 
     @Transactional
     public AttendanceSession createSession(String name, LocalDate sessionDate,
-                                           UUID scheduleId, UUID currentUserId) {
+                                           UUID scheduleId, UUID currentUserId,
+                                           Integer graceMinutes, Integer absentCutoffMinutes,
+                                           Integer workDurationMinutes) {
         permissionChecker.requirePermission("attendance.sessions.manage");
 
         UserEntity creator = userRepository.findById(currentUserId)
@@ -41,6 +43,15 @@ public class SessionService {
         session.setName(name != null ? name : "Session " + sessionDate);
         session.setSessionDate(sessionDate);
         session.setCreatedBy(creator);
+        if (graceMinutes != null && graceMinutes >= 0) {
+            session.setGraceMinutes(graceMinutes);
+        }
+        if (absentCutoffMinutes != null && absentCutoffMinutes >= 0) {
+            session.setAbsentCutoffMinutes(absentCutoffMinutes);
+        }
+        if (workDurationMinutes != null && workDurationMinutes > 0) {
+            session.setWorkDurationMinutes(workDurationMinutes);
+        }
 
         if (scheduleId != null) {
             WorkSchedule schedule = scheduleRepository.findById(scheduleId)

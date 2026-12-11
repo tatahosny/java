@@ -31,8 +31,16 @@ public class SessionController {
             ? LocalDate.parse((String) body.get("sessionDate")) : LocalDate.now();
         UUID scheduleId = body.get("scheduleId") != null
             ? UUID.fromString((String) body.get("scheduleId")) : null;
+        Integer graceMinutes = body.get("graceMinutes") != null
+            ? Integer.valueOf(String.valueOf(body.get("graceMinutes"))) : null;
+        Integer absentCutoffMinutes = body.get("absentCutoffMinutes") != null
+            ? Integer.valueOf(String.valueOf(body.get("absentCutoffMinutes"))) : null;
+        Integer workDurationMinutes = body.get("workDurationMinutes") != null
+            ? Integer.valueOf(String.valueOf(body.get("workDurationMinutes"))) : null;
 
-        AttendanceSession session = sessionService.createSession(name, sessionDate, scheduleId, principal.getUserId());
+        AttendanceSession session = sessionService.createSession(
+            name, sessionDate, scheduleId, principal.getUserId(),
+            graceMinutes, absentCutoffMinutes, workDurationMinutes);
         return ResponseEntity.ok(ApiResponse.created(session));
     }
 

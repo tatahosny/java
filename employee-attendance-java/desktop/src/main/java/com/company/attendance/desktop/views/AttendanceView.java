@@ -13,10 +13,15 @@ import javafx.scene.control.*;
 import javafx.scene.layout.*;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 
 public class AttendanceView {
+
+    private static final DateTimeFormatter DT_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
+            .withZone(ZoneId.systemDefault());
 
     private final VBox root;
     private final TableView<AttendanceRecordDto> recordsTable = new TableView<>();
@@ -50,13 +55,24 @@ public class AttendanceView {
         correctBtn.setOnAction(e -> {
             AttendanceRecordDto selected = recordsTable.getSelectionModel().getSelectedItem();
             if (selected == null) {
-                AlertHelper.showError("Selection Required", "Please select an attendance record to correct.");
+                AlertHelper.showError("تنبيه", "يرجى تحديد سجل حضور للتصحيح.");
                 return;
             }
             showCorrectionDialog(selected);
         });
 
-        topBar.getChildren().addAll(titleBox, spacer, correctBtn);
+        Button deleteBtn = new Button("🗑 حذف السجل");
+        deleteBtn.getStyleClass().add("btn-danger");
+        deleteBtn.setOnAction(e -> {
+            AttendanceRecordDto selected = recordsTable.getSelectionModel().getSelectedItem();
+            if (selected == null) {
+                AlertHelper.showError("تنبيه", "يرجى تحديد سجل حضور للحذف.");
+                return;
+            }
+            deleteSelectedRecord(selected);
+        });
+
+        topBar.getChildren().addAll(titleBox, spacer, correctBtn, deleteBtn);
 
         // Filter Bar
         HBox filterBar = new HBox(12);
@@ -93,46 +109,46 @@ public class AttendanceView {
     }
 
     private void setupTable() {
-        TableColumn<AttendanceRecordDto, String> dateCol = new TableColumn<>("DATE");
+        TableColumn<AttendanceRecordDto, String> dateCol = new TableColumn<>("التاريخ");
         dateCol.setCellValueFactory(d -> new SimpleStringProperty(
                 d.getValue().getAttendanceDate() != null ? d.getValue().getAttendanceDate().toString() : ""));
         dateCol.setPrefWidth(100);
 
-        TableColumn<AttendanceRecordDto, String> codeCol = new TableColumn<>("CODE");
+        TableColumn<AttendanceRecordDto, String> codeCol = new TableColumn<>("الكود");
         codeCol.setCellValueFactory(d -> new SimpleStringProperty(
                 d.getValue().getEmployee() != null ? d.getValue().getEmployee().getEmployeeCode() : ""));
         codeCol.setPrefWidth(90);
 
-        TableColumn<AttendanceRecordDto, String> nameCol = new TableColumn<>("EMPLOYEE NAME");
+        TableColumn<AttendanceRecordDto, String> nameCol = new TableColumn<>("اسم الموظف");
         nameCol.setCellValueFactory(d -> new SimpleStringProperty(
                 d.getValue().getEmployee() != null ? d.getValue().getEmployee().getFullName() : ""));
-        nameCol.setPrefWidth(180);
+        nameCol.setPrefWidth(170);
 
-        TableColumn<AttendanceRecordDto, String> inCol = new TableColumn<>("CHECK-IN");
+        TableColumn<AttendanceRecordDto, String> inCol = new TableColumn<>("الدخول (التاريخ والساعة)");
         inCol.setCellValueFactory(d -> new SimpleStringProperty(
-                d.getValue().getCheckInTime() != null ? d.getValue().getCheckInTime().toString() : "-"));
-        inCol.setPrefWidth(170);
+                d.getValue().getCheckInTime() != null ? DT_FMT.format(d.getValue().getCheckInTime()) : "-"));
+        inCol.setPrefWidth(165);
 
-        TableColumn<AttendanceRecordDto, String> outCol = new TableColumn<>("CHECK-OUT");
+        TableColumn<AttendanceRecordDto, String> outCol = new TableColumn<>("الخروج (التاريخ والساعة)");
         outCol.setCellValueFactory(d -> new SimpleStringProperty(
-                d.getValue().getCheckOutTime() != null ? d.getValue().getCheckOutTime().toString() : "-"));
-        outCol.setPrefWidth(170);
+                d.getValue().getCheckOutTime() != null ? DT_FMT.format(d.getValue().getCheckOutTime()) : "-"));
+        outCol.setPrefWidth(165);
 
-        TableColumn<AttendanceRecordDto, String> lateCol = new TableColumn<>("LATE (MIN)");
+        TableColumn<AttendanceRecordDto, String> lateCol = new TableColumn<>("التأخير (د)");
         lateCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getLateMinutes() > 0 ? String.valueOf(d.getValue().getLateMinutes()) : "-"));
-        lateCol.setPrefWidth(90);
+        lateCol.setPrefWidth(85);
 
-        TableColumn<AttendanceRecordDto, String> earlyCol = new TableColumn<>("EARLY DEP (MIN)");
+        TableColumn<AttendanceRecordDto, String> earlyCol = new TableColumn<>("خروج مبكر (د)");
         earlyCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getEarlyDepartureMinutes() > 0 ? String.valueOf(d.getValue().getEarlyDepartureMinutes()) : "-"));
-        earlyCol.setPrefWidth(110);
+        earlyCol.setPrefWidth(100);
 
-        TableColumn<AttendanceRecordDto, String> statusCol = new TableColumn<>("STATUS");
+        TableColumn<AttendanceRecordDto, String> statusCol = new TableColumn<>("الحالة");
         statusCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getStatus()));
         statusCol.setPrefWidth(120);
 
-        TableColumn<AttendanceRecordDto, String> correctedCol = new TableColumn<>("CORRECTED");
-        correctedCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().isManuallyCorrected() ? "YES" : "NO"));
-        correctedCol.setPrefWidth(90);
+        TableColumn<AttendanceRecordDto, String> correctedCol = new TableColumn<>("معدّل");
+        correctedCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().isManuallyCorrected() ? "نعم" : "لا"));
+        correctedCol.setPrefWidth(70);
 
         recordsTable.getColumns().addAll(List.of(dateCol, codeCol, nameCol, inCol, outCol, lateCol, earlyCol, statusCol, correctedCol));
     }
@@ -227,6 +243,23 @@ public class AttendanceView {
                         return null;
                     });
         });
+    }
+
+    private void deleteSelectedRecord(AttendanceRecordDto record) {
+        String empName = record.getEmployee() != null ? record.getEmployee().getFullName() : "";
+        if (!AlertHelper.showConfirm("حذف سجل الحضور",
+                "هل أنت متأكد من حذف سجل حضور " + empName + " بتاريخ " + record.getAttendanceDate() + "؟")) {
+            return;
+        }
+        ApiClient.getInstance().deleteAsync("/attendance/" + record.getId(), new TypeReference<Map<String, Object>>() {})
+                .thenAccept(res -> Platform.runLater(() -> {
+                    AlertHelper.showInfo("تم الحذف", "تم حذف سجل الحضور بنجاح.");
+                    loadRecords();
+                }))
+                .exceptionally(ex -> {
+                    Platform.runLater(() -> AlertHelper.showError("فشل الحذف", ex.getMessage()));
+                    return null;
+                });
     }
 
     public Parent getView() {

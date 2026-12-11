@@ -20,11 +20,16 @@ import javafx.scene.layout.*;
 import javafx.util.Duration;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 public class LiveSessionView {
+
+    private static final DateTimeFormatter DT_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
+            .withZone(ZoneId.systemDefault());
 
     private final VBox root;
     private final ComboBox<SessionDto> sessionPicker = new ComboBox<>();
@@ -216,10 +221,10 @@ public class LiveSessionView {
                         ? data.getValue().getEmployee().getDepartment().getName() : "-"));
         deptCol.setPrefWidth(140);
 
-        TableColumn<AttendanceRecordDto, String> timeCol = new TableColumn<>("CHECK-IN TIME");
+        TableColumn<AttendanceRecordDto, String> timeCol = new TableColumn<>("وقت الدخول (التاريخ والساعة)");
         timeCol.setCellValueFactory(data -> new SimpleStringProperty(
-                data.getValue().getCheckInTime() != null ? data.getValue().getCheckInTime().toString() : "-"));
-        timeCol.setPrefWidth(170);
+                data.getValue().getCheckInTime() != null ? DT_FMT.format(data.getValue().getCheckInTime()) : "-"));
+        timeCol.setPrefWidth(175);
 
         TableColumn<AttendanceRecordDto, String> statusCol = new TableColumn<>("STATUS");
         statusCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getStatus()));
@@ -342,44 +347,54 @@ public class LiveSessionView {
     }
 
     private void showStartSessionDialog() {
-        Dialog<SessionDto> dialog = new Dialog<>();
-        dialog.setTitle("Start New Attendance Session");
-        dialog.setHeaderText("Create and open an attendance scanning session for today.");
+        Dialog<Map<String, Object>> dialog = new Dialog<>();
+        dialog.setTitle("بدء جلسة حضور جديدة");
+        dialog.setHeaderText("حدد اسم الجلسة وقواعد التأخير والغياب من لحظة فتح الجلسة.");
 
-        ButtonType createButtonType = new ButtonType("Launch Session", ButtonBar.ButtonData.OK_DONE);
+        ButtonType createButtonType = new ButtonType("تشغيل الجلسة", ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().addAll(createButtonType, ButtonType.CANCEL);
 
         GridPane grid = new GridPane();
         grid.setHgap(10);
         grid.setVgap(10);
-        grid.setPadding(new Insets(20, 150, 10, 10));
+        grid.setPadding(new Insets(20, 80, 10, 10));
 
-        TextField nameField = new TextField("Morning Attendance - " + LocalDate.now());
+        TextField nameField = new TextField("وردية الصباح - " + LocalDate.now());
         DatePicker datePicker = new DatePicker(LocalDate.now());
+        TextField graceField = new TextField("15");
+        TextField cutoffField = new TextField("60");
+        TextField workDurField = new TextField("480");
 
-        grid.add(new Label("Session Name:"), 0, 0);
-        grid.add(nameField, 1, 0);
-        grid.add(new Label("Date:"), 0, 1);
-        grid.add(datePicker, 1, 1);
+        grid.add(new Label("اسم الجلسة:"), 0, 0); grid.add(nameField, 1, 0);
+        grid.add(new Label("التاريخ:"), 0, 1); grid.add(datePicker, 1, 1);
+        grid.add(new Label("السماح قبل التأخير (دقيقة):"), 0, 2); grid.add(graceField, 1, 2);
+        grid.add(new Label("عدم احتساب حضور بعد (دقيقة):"), 0, 3); grid.add(cutoffField, 1, 3);
+        grid.add(new Label("مدة العمل للانصراف (دقيقة):"), 0, 4); grid.add(workDurField, 1, 4);
 
         dialog.getDialogPane().setContent(grid);
 
         dialog.setResultConverter(dialogButton -> {
             if (dialogButton == createButtonType) {
-                SessionDto s = new SessionDto();
-                s.setName(nameField.getText());
-                s.setSessionDate(datePicker.getValue());
-                return s;
+                int grace = 15;
+                int cutoff = 60;
+                int duration = 480;
+                try {
+                    grace = Math.max(0, Integer.parseInt(graceField.getText().trim()));
+                    cutoff = Math.max(0, Integer.parseInt(cutoffField.getText().trim()));
+                    duration = Math.max(1, Integer.parseInt(workDurField.getText().trim()));
+                } catch (NumberFormatException ignored) {}
+                return Map.of(
+                        "name", nameField.getText().trim(),
+                        "sessionDate", datePicker.getValue().toString(),
+                        "graceMinutes", grace,
+                        "absentCutoffMinutes", cutoff,
+                        "workDurationMinutes", duration
+                );
             }
             return null;
         });
 
-        dialog.showAndWait().ifPresent(dto -> {
-            Map<String, Object> body = Map.of(
-                    "name", dto.getName(),
-                    "sessionDate", dto.getSessionDate().toString()
-            );
-
+        dialog.showAndWait().ifPresent(body -> {
             ApiClient.getInstance().postAsync("/sessions", body, new TypeReference<Map<String, Object>>() {})
                     .thenCompose(res -> {
                         @SuppressWarnings("unchecked")
@@ -392,11 +407,11 @@ public class LiveSessionView {
                     })
                     .thenAccept(res -> {
                         Platform.runLater(() -> {
-                            AlertHelper.showInfo("Session Started", "Attendance session is now ACTIVE and rotating QR codes.");
+                            AlertHelper.showInfo("تم تشغيل الجلسة", "الجلسة نشطة الآن وتدور رموز QR تلقائياً.");
                             loadActiveSessions();
                         });
                     }).exceptionally(ex -> {
-                        Platform.runLater(() -> AlertHelper.showError("Error", ex.getMessage()));
+                        Platform.runLater(() -> AlertHelper.showError("خطأ", ex.getMessage()));
                         return null;
                     });
         });

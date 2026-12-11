@@ -55,6 +55,15 @@ public class AttendanceSession {
     @Column(name = "notes")
     private String notes;
 
+    @Column(name = "grace_minutes", nullable = false)
+    private int graceMinutes = 15;
+
+    @Column(name = "absent_cutoff_minutes", nullable = false)
+    private int absentCutoffMinutes = 60;
+
+    @Column(name = "work_duration_minutes", nullable = false)
+    private int workDurationMinutes = 480;
+
     @CreatedDate
     @Column(name = "created_at", updatable = false, nullable = false)
     private Instant createdAt;
