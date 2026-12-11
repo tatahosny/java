@@ -2,21 +2,24 @@ package com.company.attendance.reports;
 
 import com.company.attendance.attendance.AttendanceRecord;
 import com.company.attendance.attendance.AttendanceRecordRepository;
-import com.company.attendance.employees.Department;
-import com.company.attendance.employees.DepartmentRepository;
 import com.company.attendance.employees.Employee;
 import com.company.attendance.employees.EmployeeRepository;
+import jakarta.persistence.criteria.JoinType;
+import jakarta.persistence.criteria.Predicate;
 import lombok.Builder;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 
@@ -26,7 +29,6 @@ public class ReportService {
 
     private final AttendanceRecordRepository attendanceRecordRepository;
     private final EmployeeRepository employeeRepository;
-    private final DepartmentRepository departmentRepository;
 
     @Data
     @Builder
@@ -64,23 +66,42 @@ public class ReportService {
 
     @Transactional(readOnly = true)
     public String generateAttendanceCsv(LocalDate startDate, LocalDate endDate, UUID departmentId) {
-        Page<AttendanceRecord> recordsPage = attendanceRecordRepository.searchRecords(
-                null, startDate, endDate, departmentId, null, Pageable.unpaged()
+        Specification<AttendanceRecord> spec = (root, query, cb) -> {
+            if (query.getResultType() != Long.class && query.getResultType() != long.class) {
+                var empFetch = root.fetch("employee", JoinType.LEFT);
+                empFetch.fetch("department", JoinType.LEFT);
+            }
+            List<Predicate> predicates = new ArrayList<>();
+            if (startDate != null) {
+                predicates.add(cb.greaterThanOrEqualTo(root.get("attendanceDate"), startDate));
+            }
+            if (endDate != null) {
+                predicates.add(cb.lessThanOrEqualTo(root.get("attendanceDate"), endDate));
+            }
+            if (departmentId != null) {
+                predicates.add(cb.equal(root.get("employee").get("department").get("id"), departmentId));
+            }
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+        Page<AttendanceRecord> recordsPage = attendanceRecordRepository.findAll(
+                spec, PageRequest.of(0, 10000, Sort.by("attendanceDate").descending())
         );
 
         StringWriter sw = new StringWriter();
+        sw.write('\uFEFF'); // UTF-8 BOM for Arabic Excel compatibility
         PrintWriter pw = new PrintWriter(sw);
 
         // CSV Header
         pw.println("Date,Employee Code,Employee Name,Department,Check-In,Check-Out,Status,Late (min),Early Departure (min),Worked (min)");
 
-        DateTimeFormatter timeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss");
+        DateTimeFormatter dtFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
+                .withZone(ZoneId.systemDefault());
 
         for (AttendanceRecord r : recordsPage.getContent()) {
             Employee emp = r.getEmployee();
             String deptName = emp.getDepartment() != null ? emp.getDepartment().getName() : "-";
-            String checkIn = r.getCheckInTime() != null ? r.getCheckInTime().toString() : "-";
-            String checkOut = r.getCheckOutTime() != null ? r.getCheckOutTime().toString() : "-";
+            String checkIn = r.getCheckInTime() != null ? dtFormatter.format(r.getCheckInTime()) : "-";
+            String checkOut = r.getCheckOutTime() != null ? dtFormatter.format(r.getCheckOutTime()) : "-";
 
             pw.printf("\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",%d,%d,%d%n",
                     r.getAttendanceDate(),
